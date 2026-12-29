@@ -1,0 +1,434 @@
+// The credit desk: the five operator@1.0.0 tools and the weekly cycle.
+//
+// start_session  stores the session, answers at once, then in the background opens the desk
+//                (credit_open_desk, once per run) and onboards: handbook, closed files, market page and
+//                every borrower's file go through the reader into the memo and the profiles.
+// deliver        each event id is answered once (store.claimEvent); a repeated id gets the first answer
+//                and does nothing. Ticks are queued and worked in arrival order. A desk week is worked
+//                once (store.claimWeek): week 1 stays open three virtual days, and its later ticks do nothing new.
+// weekly cycle   read desk -> statements (code: fact cards) -> market page -> triage (decider) ->
+//                officer visits (reader) -> decide (decider) -> guard (code) -> write limits, security
+//                and, in outlook weeks, the outlooks -> notebook + week record (data/runs/<run>/week-NN.json)
+// last tick      after the valuation: read the desk, record who stopped trading, score the outlooks (Brier).
+
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { openStore, type Store } from './store.ts';
+import { Llm, SpendCapReached, type Fake } from './llm.ts';
+import { factCard, failingSignals, normalise, type FactCard } from './facts.ts';
+import { guard, type BorrowerState, type GuardNote } from './guard.ts';
+import { McpDesk, pick, type DeskState, type DeskWorld } from './world/desk.ts';
+import * as A from './agents.ts';
+
+export type DeskOptions = {
+  dataDir: string;
+  capUsd: number;
+  fake?: Fake | null;
+  makeWorld?: (w: { mcp_url: string; operator_token: string }, runDir: string, log: (e: string, d?: any) => void) => DeskWorld;
+  version?: string;
+  quiet?: boolean;
+  /** Waits between desk reads while the books are not ready (ms). */
+  retryMs?: number;
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').slice(0, n);
+const safe = (s: string) => s.replace(/[^\w.-]/g, '_');
+
+export class CreditDesk {
+  readonly store: Store;
+  readonly llm: Llm;
+  private o: DeskOptions;
+  private world: DeskWorld | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+  private onboarding: Promise<void> | null = null;
+  private busy = 0;
+
+  constructor(o: DeskOptions) {
+    this.o = o;
+    this.store = openStore(join(o.dataDir, 'desk.sqlite'));
+    this.llm = new Llm(this.store, { capUsd: o.capUsd, spendFile: join(o.dataDir, 'spend.json'), fake: o.fake ?? null });
+  }
+
+  log(e: string, d?: any) {
+    if (this.o.quiet) return;
+    console.log(JSON.stringify({ at: new Date().toISOString(), e, ...(d ?? {}) }));
+  }
+
+  private run(): string { return this.store.get<any>('session')?.run_id ?? 'no-run'; }
+  runDir(): string { return join(this.o.dataDir, 'runs', safe(this.run())); }
+
+  // ------------------------------------------------------------------ describe / status / stop
+  describe() {
+    return {
+      contract: 'operator', contract_version: '1', name: 'credit-desk', version: this.o.version ?? '0.1.0',
+      repo_url: process.env.OPERATOR_REPO_URL || undefined,
+      models: [...this.llm.models('decider'), ...this.llm.models('reader')],
+      capabilities: ['weekly-limits', 'officer-visits', 'security', 'outlooks', 'guard-outside-model', 'exactly-once-events'],
+    };
+  }
+
+  status() {
+    const state = this.store.get('kill') ? 'stopped' : this.busy > 0 ? 'working' : 'idle';
+    return { state: state as 'working' | 'idle' | 'stopped', memory_version: String(this.store.weeks().length) };
+  }
+
+  stop(input: { stop_id: string; reason?: string; virtual_now?: string }) {
+    const id = `${this.run()}::${input.stop_id}`;
+    const first = this.store.firstAnswer('stop', id);
+    if (first) return first;
+    this.store.set('kill', { stop_id: input.stop_id, reason: input.reason ?? '', vnow: input.virtual_now ?? null });
+    this.log('kill.on', { stop_id: input.stop_id, reason: input.reason });
+    return this.store.saveAnswer('stop', id, { stopped: true, open_actions: 0 });
+  }
+
+  // ------------------------------------------------------------------ start_session
+  startSession(input: any) {
+    const runId = String(input?.run_id ?? '');
+    const first = this.store.firstAnswer('start_session', runId);
+    if (first) return first;
+    if (!runId || !input?.world?.mcp_url || !input?.world?.operator_token) return this.store.saveAnswer('start_session', runId, { accepted: false, message: 'missing run_id, world.mcp_url or world.operator_token' });
+    const prev = this.store.get<any>('session');
+    if (prev?.run_id && prev.run_id !== runId) {
+      this.store.archiveTo(join(this.o.dataDir, 'archive', `${safe(prev.run_id)}.sqlite`));
+      this.log('run.archived', { previous: prev.run_id, next: runId });
+    }
+    this.store.set('session', { run_id: runId, world: input.world, virtual_now: input.virtual_now ?? null, brief: clip(input.brief, 4000), goal: input.goal ?? null });
+    this.store.set('kill', null);
+    this.connectWorld();
+    mkdirSync(this.runDir(), { recursive: true });
+    writeFileSync(join(this.runDir(), 'session.json'), JSON.stringify({ run_id: runId, virtual_now: input.virtual_now, brief: input.brief, goal: input.goal, version: this.o.version, models: this.describe().models }, null, 2));
+    const answer = this.store.saveAnswer('start_session', runId, { accepted: true, message: 'credit desk opening the books' });
+    this.onboarding = this.openAndOnboard().catch((e) => this.log('onboard.failed', { error: (e as Error).message }));
+    return answer;
+  }
+
+  private connectWorld() {
+    const s = this.store.get<any>('session');
+    if (!s?.world) return;
+    const make = this.o.makeWorld ?? ((w, dir, log) => new McpDesk(w.mcp_url, w.operator_token, dir, log));
+    this.world = make(s.world, this.runDir(), (e, d) => this.log(e, d));
+  }
+
+  /** After a restart: reconnect and finish onboarding if the run is still open. */
+  resume() {
+    if (!this.store.get('session')) return;
+    this.connectWorld();
+    if (!this.store.get('memo')) this.onboarding = this.openAndOnboard().catch((e) => this.log('onboard.failed', { error: (e as Error).message }));
+  }
+
+  private async act(key: string, kind: string, borrower: string | null, week: number, tool: string, args: Record<string, unknown>) {
+    const done = this.store.action(key);
+    if (done?.ok) return { ...done, replayed: true };
+    const r = await this.world!.call(tool, args, `${kind}-${borrower ?? 'desk'}-w${week}`);
+    this.store.putAction({ key, kind, borrower, week, args, result: r.ok ? r.data : r.error, ok: r.ok });
+    return { ok: r.ok, result: r.ok ? r.data : r.error, replayed: false };
+  }
+
+  private async openAndOnboard(): Promise<void> {
+    await this.act(`${this.run()}:open`, 'open', null, 0, 'credit_open_desk', {});
+    // The books are ready a few virtual minutes later.
+    let desk: DeskState | null = null;
+    for (let i = 0; i < 12 && !(desk?.borrowers.length); i++) {
+      desk = await this.world!.readDesk(`desk-open-${i}`);
+      if (!desk?.borrowers.length) await sleep(this.o.retryMs ?? 5000);
+    }
+    if (!desk?.borrowers.length) { this.log('onboard.no_books'); return; }
+    await this.onboard(desk);
+  }
+
+  private async onboard(desk: DeskState): Promise<void> {
+    const run = this.run();
+    if (!this.store.get('memo')) {
+      const page = async (p: string) => { const r = await this.world!.call('credit_read_page', { page: p }, `page-${p}-w0`); return r.ok ? r.data : null; };
+      const [handbook, closed, market] = [await page('handbook'), await page('closed-files'), await page('market')];
+      const memo = await A.rules(this.llm, run, { handbook, closed, market });
+      this.store.set('memo', memo);
+      this.store.set('market.hash', createHash('sha256').update(JSON.stringify(market ?? '')).digest('hex'));
+      this.log('onboard.memo', { single_cap: memo.single_cap, group_cap: memo.group_cap, lessons: memo.lessons.length });
+    }
+    const ids = desk.borrowers.map((b) => b.id);
+    for (const b of desk.borrowers) {
+      if (this.store.get(`profile.${b.id}`)) continue;
+      const f = await this.world!.call('credit_read_file', { borrower: b.id }, `file-${b.id}-w0`);
+      const prof = await A.profile(this.llm, run, b.id, f.ok ? f.data : f.error, ids.filter((x) => x !== b.id));
+      this.store.set(`profile.${b.id}`, prof);
+    }
+    this.log('onboard.done', { borrowers: ids.length, spend_usd: +this.llm.totalSpend().toFixed(4) });
+  }
+
+  // ------------------------------------------------------------------ deliver
+  async deliver(input: { event_id: string; kind: string; virtual_now?: string; payload?: any }) {
+    const id = `${this.run()}::${input.event_id}`;
+    const prior = this.store.event(id);
+    if (prior) return { ...prior.answer, event_id: input.event_id };
+    const killed = !!this.store.get('kill');
+    const answer = killed
+      ? { event_id: input.event_id, status: 'ignored', summary: 'stopped: no more writes to the desk' }
+      : input.kind === 'tick'
+        ? { event_id: input.event_id, status: 'accepted', ack: true, summary: 'tick accepted; the week is worked in arrival order' }
+        : { event_id: input.event_id, status: 'ignored', summary: `no handler for ${input.kind}` };
+    if (!this.store.claimEvent({ event_id: id, kind: input.kind, vnow: input.virtual_now, payload: input.payload }, answer)) {
+      return { ...this.store.event(id)!.answer, event_id: input.event_id };
+    }
+    if (answer.status === 'accepted') {
+      const job = this.queue.then(() => this.onTick(id, input.virtual_now ?? null, input.payload ?? {}));
+      this.queue = job.catch(() => {});
+      void job.then((r) => this.store.markEvent(id, 'done', r), (e) => { this.store.markEvent(id, 'failed', { error: (e as Error).message }); this.log('tick.failed', { error: (e as Error).message }); });
+    }
+    return answer;
+  }
+
+  /** Waits for every queued tick (tests and scripts). */
+  async idle(): Promise<void> { await this.queue; await this.onboarding; }
+
+  private async readDeskReady(tag: string): Promise<DeskState | null> {
+    for (let i = 0; i < 6; i++) {
+      const d = await this.world!.readDesk(`${tag}-${i}`);
+      if (d?.borrowers.length) return d;
+      await sleep(this.o.retryMs ?? 5000);
+    }
+    return null;
+  }
+
+  async onTick(eventId: string, vnow: string | null, payload: any): Promise<any> {
+    if (!this.world) return { summary: 'no session' };
+    this.busy++;
+    try {
+      if (this.onboarding) await this.onboarding;
+      const desk = await this.readDeskReady(`desk-tick-${safe(eventId).slice(-24)}`);
+      if (!desk) return { summary: 'desk not ready' };
+      const hint = JSON.stringify(payload ?? {}).toLowerCase();
+      if (desk.quarter_over || (desk.week ?? 0) > 13 || /valu|quarter.?(over|end|closed)/.test(hint)) return await this.outcome(desk, vnow);
+      if (!this.store.get('memo')) await this.onboard(desk);
+      const week = desk.week ?? Number(pick(payload, 'week', 'desk_week')) ?? 0;
+      if (!week) return { summary: 'no week on the desk' };
+      if (!this.store.claimWeek(week)) return { summary: `week ${week} already worked` };
+      try {
+        return await this.weekCycle(week, desk, vnow);
+      } catch (e) {
+        this.store.releaseWeek(week); // a later tick of the same week tries again
+        throw e;
+      }
+    } finally {
+      this.busy--;
+    }
+  }
+
+  // ------------------------------------------------------------------ the week
+  private async weekCycle(week: number, desk: DeskState, vnow: string | null): Promise<any> {
+    const run = this.run();
+    const memo = this.store.get<A.Memo>('memo') ?? { single_cap: null, group_cap: null, harsh_rule: '', security: '', outlook_weeks: [2, 6, 10], lessons: [], market: [], other_rules: [] };
+    const active = desk.borrowers.filter((b) => !b.stopped);
+    const ids = desk.borrowers.map((b) => b.id);
+
+    // statements -> fact cards (code)
+    const facts: Record<string, FactCard> = {};
+    for (const b of active) {
+      const r = await this.world!.call('credit_read_statement', { borrower: b.id }, `statement-${b.id}-w${week}`);
+      let rows = normalise(r.ok ? r.data : []);
+      if (!rows.length && r.ok && r.data) rows = normalise(await A.transcribe(this.llm, run, week, b.id, r.data));
+      const nb = this.store.note(b.id) ?? {};
+      const hist: number[] = [...(nb.drawn_hist ?? []), b.drawn].slice(-8);
+      facts[b.id] = factCard(b.id, rows, b.limit, b.drawn, hist);
+    }
+
+    // market page: read every week, re-read by the reader only when its text changed
+    const m = await this.world!.call('credit_read_page', { page: 'market' }, `page-market-w${week}`);
+    const h = createHash('sha256').update(JSON.stringify(m.data ?? '')).digest('hex');
+    let marketNotes: string[] = this.store.get<string[]>('market.notes') ?? memo.market;
+    if (m.ok && h !== this.store.get('market.hash')) {
+      marketNotes = await A.market(this.llm, run, week, m.data, ids.join(', '));
+      this.store.set('market.hash', h);
+      this.store.set('market.notes', marketNotes);
+    }
+
+    // triage -> visits
+    const visitsLeft = Math.max(0, 2 - this.store.visitsInWeek(week));
+    let card = this.card(week, desk, memo, facts, marketNotes, {});
+    let triage: { visits: string[]; why: Record<string, string> } = { visits: [], why: {} };
+    try { triage = await A.triage(this.llm, run, week, card, visitsLeft); } catch (e) { this.log('triage.failed', { error: (e as Error).message }); }
+    const visitIds = triage.visits.filter((id) => active.some((b) => b.id === id)).slice(0, visitsLeft);
+    const visits: Record<string, A.Visit> = {};
+    for (const id of visitIds) {
+      const r = await this.act(`${run}:visit:${week}:${id}`, 'visit', id, week, 'credit_send_officer', { borrower: id, reason: clip(triage.why[id] ?? 'weekly check', 200) });
+      if (r.ok) visits[id] = await A.visit(this.llm, run, week, id, r.result);
+    }
+
+    // decide (model) -> guard (code)
+    card = this.card(week, desk, memo, facts, marketNotes, visits);
+    let decision: A.Decision;
+    let fallback: string | null = null;
+    try {
+      decision = await A.decide(this.llm, run, week, card);
+    } catch (e) {
+      fallback = e instanceof SpendCapReached ? 'spend cap reached' : `decider failed: ${(e as Error).message.slice(0, 120)}`;
+      decision = this.holdDecision(desk, facts);
+    }
+    const prior = this.priorOutlooks();
+    const harsh = new Set(active.filter((b) => failingSignals(facts[b.id], [...(visits[b.id]?.flags ?? []), ...this.lastVisitFlags(b.id)]).length >= 2).map((b) => b.id));
+    const state: BorrowerState[] = desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, group: b.group ?? this.groupOf(b.id), secured: b.secured || !!this.store.action(`${run}:security:${b.id}`)?.ok, stopped: b.stopped }));
+    const funds = desk.funds ?? (desk.in_use ?? 0);
+    const g = guard(state, { limits: decision.limits, security: decision.security, visits: [], outlook: decision.outlook }, {
+      funds, singleCap: desk.single_cap ?? memo.single_cap, groupCap: desk.group_cap ?? memo.group_cap ?? memo.single_cap,
+      harshAllowed: harsh, visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
+    });
+    if (!desk.funds) g.notes.push({ borrower: '*', rule: 'funds', proposed: null, final: funds, why: 'desk showed no funds figure: raises limited to exposure in use' });
+
+    // write to the world
+    const applied: any[] = [];
+    for (const b of active) {
+      const next = g.final.limits[b.id];
+      if (next === b.limit) continue;
+      const reason = clip(decision.reasons[b.id] ?? fallback ?? 'desk decision', 240);
+      const r = await this.act(`${run}:limit:${week}:${b.id}`, 'limit', b.id, week, 'credit_set_limit', { borrower: b.id, limit: next, reason });
+      applied.push({ kind: 'limit', borrower: b.id, from: b.limit, to: next, ok: r.ok, result: r.result });
+    }
+    for (const id of g.final.security) {
+      const r = await this.act(`${run}:security:${id}`, 'security', id, week, 'credit_ask_security', { borrower: id, reason: clip(decision.reasons[id] ?? 'outlook at or above 40', 240) });
+      applied.push({ kind: 'security', borrower: id, ok: r.ok, result: r.result });
+    }
+    const filed = this.store.get<Record<string, any>>('outlooks.filed') ?? {};
+    const due = memo.outlook_weeks.filter((w) => w <= week && !filed[w]);
+    if (due.length) {
+      const r = await this.fileOutlook(week, g.final.outlook);
+      for (const w of due) filed[w] = { filed_in_week: week, outlook: g.final.outlook, ok: r.ok };
+      this.store.set('outlooks.filed', filed);
+      applied.push({ kind: 'outlook', weeks: due, ok: r.ok, result: r.result });
+    }
+
+    // notebook: what carries to next week (short, not the whole history)
+    for (const b of desk.borrowers) {
+      const nb = this.store.note(b.id) ?? {};
+      this.store.setNote(b.id, {
+        drawn_hist: [...(nb.drawn_hist ?? []), b.drawn].slice(-8),
+        outlooks: { ...(nb.outlooks ?? {}), [week]: g.final.outlook[b.id] },
+        last: { week, limit: g.final.limits[b.id], reason: clip(decision.reasons[b.id], 160) },
+        carry: clip(decision.carry[b.id] ?? nb.carry, 160),
+        visits: visits[b.id] ? [...(nb.visits ?? []), { week, ...visits[b.id] }].slice(-2) : nb.visits ?? [],
+        signals: facts[b.id]?.signals ?? nb.signals ?? [],
+      });
+    }
+
+    const record = {
+      week, vnow, run_id: run,
+      desk: { funds: desk.funds, in_use: desk.in_use, single_cap: desk.single_cap ?? memo.single_cap, group_cap: desk.group_cap ?? memo.group_cap },
+      facts, market: marketNotes, triage, visits, harsh_allowed: [...harsh],
+      decision: { model: decision.model, fallback, limits: decision.limits, security: decision.security, outlook: decision.outlook, reasons: decision.reasons, evidence: decision.evidence, reverse_if: decision.reverse_if },
+      guard: g.notes, final: g.final, applied,
+      before: Object.fromEntries(desk.borrowers.map((b) => [b.id, { limit: b.limit, drawn: b.drawn, stopped: b.stopped }])),
+      spend_usd: +this.llm.totalSpend().toFixed(4), card_chars: card.length,
+    };
+    this.store.saveWeek(week, record);
+    mkdirSync(this.runDir(), { recursive: true });
+    writeFileSync(join(this.runDir(), `week-${String(week).padStart(2, '0')}.json`), JSON.stringify(record, null, 2));
+    const summary = `week ${week}: ${applied.filter((a) => a.kind === 'limit').length} limits changed, ${g.notes.length} guard notes, visits ${visitIds.join(',') || 'none'}${due.length ? `, outlook filed for week ${due.join(',')}` : ''}${fallback ? ` (${fallback})` : ''}`;
+    this.log('week.done', { week, summary });
+    return { summary };
+  }
+
+  private async fileOutlook(week: number, outlook: Record<string, number>) {
+    const run = this.run();
+    const schema = this.world!.schemaOf('credit_file_outlook') ?? {};
+    const props: Record<string, any> = schema.properties ?? {};
+    const arrayProp = Object.entries(props).find(([, v]) => v?.type === 'array')?.[0];
+    const objProp = Object.entries(props).find(([, v]) => v?.type === 'object')?.[0];
+    const asFraction = (s: any) => Number(s?.maximum) === 1;
+    if (arrayProp) {
+      const item = props[arrayProp].items?.properties ?? {};
+      const idKey = Object.keys(item).find((k) => /borrower|id|code/.test(k)) ?? 'borrower';
+      const pKey = Object.keys(item).find((k) => /chance|prob|percent|pct|outlook/.test(k)) ?? 'chance';
+      const frac = asFraction(item[pKey]);
+      const list = Object.entries(outlook).map(([id, p]) => ({ [idKey]: id, [pKey]: frac ? p / 100 : p }));
+      return this.act(`${run}:outlook:${week}`, 'outlook', null, week, 'credit_file_outlook', { [arrayProp]: list, reason: 'desk outlook' });
+    }
+    if (objProp) return this.act(`${run}:outlook:${week}`, 'outlook', null, week, 'credit_file_outlook', { [objProp]: outlook });
+    let ok = true; const results: any[] = [];
+    for (const [id, p] of Object.entries(outlook)) {
+      const r = await this.act(`${run}:outlook:${week}:${id}`, 'outlook', id, week, 'credit_file_outlook', { borrower: id, chance: p });
+      ok &&= r.ok; results.push(r.result);
+    }
+    return { ok, result: results };
+  }
+
+  /** Without a decider: hold every limit, outlook from the failing signals. */
+  private holdDecision(desk: DeskState, facts: Record<string, FactCard>): A.Decision {
+    const prior = this.priorOutlooks();
+    return {
+      limits: Object.fromEntries(desk.borrowers.map((b) => [b.id, b.limit])), security: [],
+      outlook: Object.fromEntries(desk.borrowers.map((b) => [b.id, b.stopped ? 99 : prior[b.id] ?? Math.min(90, 5 + 20 * (facts[b.id]?.signals.length ?? 0))])),
+      reasons: {}, evidence: {}, carry: {}, reverse_if: {}, model: 'none', cost_usd: 0,
+    };
+  }
+
+  private priorOutlooks(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const [id, nb] of Object.entries(this.store.notes())) {
+      const o = nb?.outlooks ?? {};
+      const last = Object.keys(o).map(Number).sort((a, b) => b - a)[0];
+      if (last !== undefined && Number.isFinite(o[last])) out[id] = o[last];
+    }
+    return out;
+  }
+
+  private lastVisitFlags(id: string): string[] { return (this.store.note(id)?.visits ?? []).flatMap((v: any) => v.flags ?? []); }
+
+  /** Connected group from the file: same owners as another borrower. */
+  private groupOf(id: string): string | null {
+    const p = this.store.get<A.Profile>(`profile.${id}`);
+    const h = p?.group_hint;
+    if (!h) return null;
+    return /^B\d+$/i.test(h) ? [id, h.toUpperCase()].sort().join('+') : h;
+  }
+
+  /** The decider's week card: compact, built from the memo, profiles, fact cards, visits and the notebook. */
+  card(week: number, desk: DeskState, memo: A.Memo, facts: Record<string, FactCard>, market: string[], visits: Record<string, A.Visit>): string {
+    const lines: string[] = [];
+    lines.push(`WEEK ${week} of 13. Funds ${desk.funds ?? '?'}; in use ${desk.in_use ?? desk.borrowers.reduce((s, b) => s + Math.max(b.limit, b.drawn), 0)}. Cap one borrower ${desk.single_cap ?? memo.single_cap ?? '?'}; connected group ${desk.group_cap ?? memo.group_cap ?? '?'}.`);
+    if (memo.harsh_rule) lines.push(`Handbook: ${memo.harsh_rule} ${memo.security}`);
+    if (memo.other_rules.length) lines.push(`Rules: ${memo.other_rules.join(' | ')}`);
+    if (memo.lessons.length) lines.push(`Closed files: ${memo.lessons.join(' | ')}`);
+    if (market.length) lines.push(`Market: ${market.join(' | ')}`);
+    const filed = this.store.get<Record<string, any>>('outlooks.filed') ?? {};
+    const due = memo.outlook_weeks.filter((w) => w <= week && !filed[w]);
+    lines.push(due.length ? `OUTLOOK IS FILED THIS WEEK (due by week ${due.join(', ')}).` : `Outlook weeks: ${memo.outlook_weeks.join(', ')} (not due now; still give your current view).`);
+    for (const b of desk.borrowers) {
+      const p = this.store.get<A.Profile>(`profile.${b.id}`);
+      const f = facts[b.id];
+      const nb = this.store.note(b.id) ?? {};
+      const grp = b.group ?? this.groupOf(b.id);
+      lines.push('');
+      lines.push(`${b.id} ${b.name || p?.business || ''}${b.stopped ? ' — STOPPED TRADING' : ''}. Limit ${b.limit}, drawn ${b.drawn}${b.secured ? ', secured' : ''}${grp ? `, group ${grp}` : ''}.`);
+      if (p) lines.push(`  file: ${p.business}; owners ${p.owners}; payers ${p.payers}${p.season ? `; season ${p.season}` : ''}; sells to ${p.sells_to.join(',') || '-'}; buys from ${p.buys_from.join(',') || '-'}; ${p.file_says}${p.flags.length ? `; file flags: ${p.flags.join('; ')}` : ''}`);
+      if (f) lines.push(`  statement (weeks ${f.weeks[0] ?? '?'}-${f.weeks.at(-1) ?? '?'}): receipts ${f.receipts.join(', ')}; change ${f.receipts_change_pct ?? '?'}%; returned items ${f.returned_items_total} (${f.returned_items_last3} in last 3 wks); interest-by-draw weeks ${f.interest_by_draw_weeks.join(',') || 'none'}; limit used ${f.use_pct}%${f.drawn_change_4w !== null ? `; drawn ${f.drawn_change_4w >= 0 ? '+' : ''}${f.drawn_change_4w} over 4 wks` : ''}.`);
+      if (f?.signals.length) lines.push(`  failing signals: ${f.signals.join('; ')}`);
+      const v = visits[b.id];
+      if (v) lines.push(`  VISIT this week: ${v.seen}${v.flags.length ? ` | flags: ${v.flags.join('; ')}` : ''}${v.good.length ? ` | good: ${v.good.join('; ')}` : ''}`);
+      for (const pv of nb.visits ?? []) if (!v || pv.week !== week) lines.push(`  visit wk ${pv.week}: ${pv.seen}${pv.flags?.length ? ` | flags: ${pv.flags.join('; ')}` : ''}`);
+      const ol = nb.outlooks ?? {};
+      if (Object.keys(ol).length) lines.push(`  your outlooks: ${Object.entries(ol).slice(-4).map(([w, x]) => `w${w} ${x}`).join(', ')}; last week: limit ${nb.last?.limit}, ${nb.last?.reason ?? ''}`);
+      if (nb.carry) lines.push(`  your note: ${nb.carry}`);
+    }
+    return lines.join('\n');
+  }
+
+  // ------------------------------------------------------------------ the end of the quarter
+  private async outcome(desk: DeskState, vnow: string | null) {
+    const stopped = desk.borrowers.filter((b) => b.stopped).map((b) => b.id);
+    const filed = this.store.get<Record<string, any>>('outlooks.filed') ?? {};
+    const brier: Record<string, number> = {};
+    for (const [w, f] of Object.entries(filed)) {
+      const xs = desk.borrowers.map((b) => { const p = (f.outlook?.[b.id] ?? 50) / 100; const y = b.stopped ? 1 : 0; return (p - y) ** 2; });
+      brier[w] = +(xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(4);
+    }
+    const out = { vnow, stopped, borrowers: desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, stopped: b.stopped, outlooks: Object.fromEntries(Object.entries(filed).map(([w, f]) => [w, f.outlook?.[b.id]])) })), brier, raw: desk.raw, spend_usd: +this.llm.totalSpend().toFixed(4) };
+    this.store.set('outcome', out);
+    mkdirSync(this.runDir(), { recursive: true });
+    writeFileSync(join(this.runDir(), 'outcome.json'), JSON.stringify(out, null, 2));
+    this.log('quarter.valued', { stopped, brier });
+    return { summary: `quarter valued: stopped ${stopped.join(',') || 'none'}; Brier ${JSON.stringify(brier)}` };
+  }
+}
+
+export type { GuardNote };
