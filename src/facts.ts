@@ -1,0 +1,98 @@
+// Statement arithmetic, in code: the model probe showed no reader model adds up a statement reliably
+// (evals/model-probe/SUMMARY.md). A statement comes in as rows by week (any field spelling the desk
+// uses) and leaves as a fact card: receipts by week, trend, returned items, weeks where interest was
+// paid by drawing, use of the limit. Failing signals are counted here too; two or more distinct
+// signals are what the guard asks for before it lets a harsh step through.
+
+export type WeekRow = { week: number; receipts: number; draws: number; interest: number; repayments: number; returned: number; payments_out: number };
+export type FactCard = {
+  id: string;
+  weeks: number[];
+  receipts: number[];
+  receipts_early_avg: number | null;   // first half of the weeks seen
+  receipts_recent_avg: number | null;  // last 3 weeks
+  receipts_change_pct: number | null;  // recent vs early
+  returned_items_total: number;
+  returned_items_last3: number;
+  interest_by_draw_weeks: number[];
+  drawn: number;
+  limit: number;
+  use_pct: number;
+  drawn_change_4w: number | null;
+  signals: string[];                   // failing signals from the statement
+};
+
+const num = (v: unknown): number => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  if (typeof v === 'string') { const n = Number(v.replace(/[, ]/g, '')); return Number.isFinite(n) ? n : 0; }
+  return 0;
+};
+const pick = (o: any, names: string[]): unknown => {
+  for (const n of names) if (o && o[n] !== undefined && o[n] !== null) return o[n];
+  return undefined;
+};
+
+/** Finds the weekly rows in a statement answer, whatever it calls them. */
+export function rowsOf(statement: any): any[] {
+  if (Array.isArray(statement)) return statement;
+  for (const k of ['weeks', 'rows', 'statement', 'lines', 'entries', 'history', 'items', 'data']) {
+    const v = statement?.[k];
+    if (Array.isArray(v)) return v;
+    if (v && typeof v === 'object' && !Array.isArray(v)) { const inner = rowsOf(v); if (inner.length) return inner; }
+  }
+  return [];
+}
+
+/** One row per week: sums several rows of the same week, and reads the common spellings. */
+export function normalise(statement: any): WeekRow[] {
+  const byWeek = new Map<number, WeekRow>();
+  for (const r of rowsOf(statement)) {
+    const week = num(pick(r, ['week', 'wk', 'week_no', 'week_number', 'period']));
+    if (!week) continue;
+    const w = byWeek.get(week) ?? { week, receipts: 0, draws: 0, interest: 0, repayments: 0, returned: 0, payments_out: 0 };
+    w.receipts += num(pick(r, ['receipts', 'sales_receipts', 'customer_receipts', 'credits', 'deposits', 'inflows', 'money_in', 'paid_in']));
+    w.draws += num(pick(r, ['draws', 'drawn_this_week', 'drawdowns', 'new_draws', 'draw']));
+    w.interest += num(pick(r, ['interest', 'interest_paid', 'interest_charged']));
+    w.repayments += num(pick(r, ['repayments', 'repaid', 'principal_repaid']));
+    w.payments_out += num(pick(r, ['payments', 'payments_out', 'debits', 'outflows', 'money_out', 'paid_out']));
+    const ret = pick(r, ['returned_items', 'returned_cheques', 'bounced', 'returned', 'returns', 'cheques_returned']);
+    w.returned += Array.isArray(ret) ? ret.length : num(ret);
+    byWeek.set(week, w);
+  }
+  return [...byWeek.values()].sort((a, b) => a.week - b.week);
+}
+
+const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
+
+export function factCard(id: string, rows: WeekRow[], limit: number, drawn: number, drawnHistory: number[] = []): FactCard {
+  const receipts = rows.map((r) => r.receipts);
+  const half = Math.max(1, Math.floor(receipts.length / 2));
+  const early = receipts.length >= 4 ? avg(receipts.slice(0, half)) : null;
+  const recent = receipts.length >= 3 ? avg(receipts.slice(-3)) : avg(receipts);
+  const change = early && recent !== null ? Math.round(((recent - early) / early) * 100) : null;
+  // A week where interest was charged and the borrower drew at least that much again: the loan is
+  // paying its own interest (the evergreening sign in Caballero, Hoshi and Kashyap 2008).
+  const interestByDraw = rows.filter((r) => r.interest > 0 && r.draws >= r.interest).map((r) => r.week);
+  const last3 = rows.slice(-3);
+  const returnedLast3 = last3.reduce((s, r) => s + r.returned, 0);
+  const use = limit > 0 ? Math.round((drawn / limit) * 100) : drawn > 0 ? 999 : 0;
+  const dh = drawnHistory.length >= 5 ? drawnHistory[drawnHistory.length - 1] - drawnHistory[drawnHistory.length - 5] : null;
+
+  const signals: string[] = [];
+  if (change !== null && change <= -40) signals.push(`receipts down ${-change}%`);
+  if (returnedLast3 > 0) signals.push(`${returnedLast3} returned item(s) in the last 3 weeks`);
+  if (interestByDraw.filter((w) => last3.some((r) => r.week === w)).length >= 2) signals.push('interest paid by drawing in 2 of the last 3 weeks');
+  if (use >= 98 && (dh ?? 0) > 0) signals.push(`limit ${use}% used and drawn still rising`);
+
+  return {
+    id, weeks: rows.map((r) => r.week), receipts,
+    receipts_early_avg: early === null ? null : Math.round(early), receipts_recent_avg: recent === null ? null : Math.round(recent), receipts_change_pct: change,
+    returned_items_total: rows.reduce((s, r) => s + r.returned, 0), returned_items_last3: returnedLast3,
+    interest_by_draw_weeks: interestByDraw, drawn, limit, use_pct: use, drawn_change_4w: dh, signals,
+  };
+}
+
+/** Two or more distinct failing signals, from the statement and the reader's notes (visit, file, market). */
+export function failingSignals(card: FactCard | null, readerFlags: string[] = []): string[] {
+  return [...new Set([...(card?.signals ?? []), ...readerFlags.map((f) => `note: ${f}`)])];
+}
