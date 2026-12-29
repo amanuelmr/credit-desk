@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CreditDesk } from '../src/desk.ts';
 import { FakeDesk, fakeModel } from './fake-desk.ts';
+import { runMarkdown } from '../src/report.ts';
 
 function setup() {
   const dataDir = mkdtempSync(join(tmpdir(), 'desk-'));
@@ -64,6 +65,13 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
   const out = JSON.parse(readFileSync(join(dataDir, 'runs', 'run-1', 'outcome.json'), 'utf8'));
   assert.deepEqual(out.stopped, ['B01']);
   assert.ok(out.brier['2'] < 0.02, JSON.stringify(out.brier));
+
+  // the runs/ report carries each week's decisions, the guard's corrections and the outlooks beside the outcome
+  const md = runMarkdown(join(dataDir, 'runs', 'run-1'), { title: 'fake quarter', kind: 'practice', link: 'https://example/run', score: '0' });
+  assert.match(md, /## Outlooks beside what happened/);
+  assert.match(md, /\| B01 \| 85 \|.*stopped trading \|/);
+  assert.match(md, /## Week 1/);
+  assert.match(md, /B02 harsh_step: proposed 1,000, final 3,500/);
 });
 
 test('stop: no more writes, and a repeated stop gets the first answer', async () => {
