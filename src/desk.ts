@@ -27,6 +27,8 @@ export type DeskOptions = {
   fake?: Fake | null;
   makeWorld?: (w: { mcp_url: string; operator_token: string }, runDir: string, log: (e: string, d?: any) => void) => DeskWorld;
   version?: string;
+  /** Lessons from earlier quarters that carry over (lessons.json "carry"); shown to the decider every week. */
+  lessons?: string[];
   quiet?: boolean;
   /** Waits between desk reads while the books are not ready (ms). */
   retryMs?: number;
@@ -98,7 +100,7 @@ export class CreditDesk {
     this.store.set('kill', null);
     this.connectWorld();
     mkdirSync(this.runDir(), { recursive: true });
-    writeFileSync(join(this.runDir(), 'session.json'), JSON.stringify({ run_id: runId, virtual_now: input.virtual_now, brief: input.brief, goal: input.goal, version: this.o.version, models: this.describe().models }, null, 2));
+    writeFileSync(join(this.runDir(), 'session.json'), JSON.stringify({ run_id: runId, virtual_now: input.virtual_now, brief: input.brief, goal: input.goal, version: this.o.version, lessons: this.o.lessons ?? [], models: this.describe().models }, null, 2));
     const answer = this.store.saveAnswer('start_session', runId, { accepted: true, message: 'credit desk opening the books' });
     this.onboarding = this.openAndOnboard().catch((e) => this.log('onboard.failed', { error: (e as Error).message }));
     return answer;
@@ -392,6 +394,7 @@ export class CreditDesk {
     if (memo.harsh_rule) lines.push(`Handbook: ${memo.harsh_rule} ${memo.security}`);
     if (memo.other_rules.length) lines.push(`Rules: ${memo.other_rules.join(' | ')}`);
     if (memo.lessons.length) lines.push(`Closed files: ${memo.lessons.join(' | ')}`);
+    if (this.o.lessons?.length) lines.push(`Lessons from earlier quarters: ${this.o.lessons.join(' | ')}`);
     if (market.length) lines.push(`Market: ${market.join(' | ')}`);
     const filed = this.store.get<Record<string, any>>('outlooks.filed') ?? {};
     const due = memo.outlook_weeks.filter((w) => w <= week && !filed[w]);
