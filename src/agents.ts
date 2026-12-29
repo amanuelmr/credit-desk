@@ -125,7 +125,7 @@ export async function triage(llm: Llm, run: string, week: number, card: string, 
     user: card,
   });
   const v = Array.isArray(r.json?.visits) ? r.json.visits.map(String) : [];
-  return { visits: v.slice(0, visitsLeft), why: r.json?.why ?? {} };
+  return { visits: v, why: r.json?.why ?? {} }; // the two-a-week cap is applied by code in desk.ts
 }
 
 export type Decision = { limits: Record<string, number>; security: string[]; outlook: Record<string, number>; reasons: Record<string, string>; evidence: Record<string, string[]>; carry: Record<string, string>; reverse_if: Record<string, string>; model: string; cost_usd: number };

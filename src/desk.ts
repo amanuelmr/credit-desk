@@ -249,7 +249,9 @@ export class CreditDesk {
     let card = this.card(week, desk, memo, facts, marketNotes, {});
     let triage: { visits: string[]; why: Record<string, string> } = { visits: [], why: {} };
     try { triage = await A.triage(this.llm, run, week, card, visitsLeft); } catch (e) { this.log('triage.failed', { error: (e as Error).message }); }
-    const visitIds = triage.visits.filter((id) => active.some((b) => b.id === id)).slice(0, visitsLeft);
+    const asked = [...new Set(triage.visits.filter((id) => active.some((b) => b.id === id)))];
+    const visitIds = asked.slice(0, visitsLeft);
+    const visitNotes: GuardNote[] = asked.length > visitsLeft ? [{ borrower: asked.slice(visitsLeft).join(','), rule: 'visits', proposed: asked.length, final: visitsLeft, why: 'two officer visits a week' }] : [];
     const visits: Record<string, A.Visit> = {};
     for (const id of visitIds) {
       const r = await this.act(`${run}:visit:${week}:${id}`, 'visit', id, week, 'credit_send_officer', { borrower: id, reason: clip(triage.why[id] ?? 'weekly check', 200) });
@@ -274,6 +276,7 @@ export class CreditDesk {
       funds, singleCap: desk.single_cap ?? memo.single_cap, groupCap: desk.group_cap ?? memo.group_cap ?? memo.single_cap,
       harshAllowed: harsh, visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
     });
+    g.notes.unshift(...visitNotes);
     if (!desk.funds) g.notes.push({ borrower: '*', rule: 'funds', proposed: null, final: funds, why: 'desk showed no funds figure: raises limited to exposure in use' });
 
     // write to the world

@@ -1,0 +1,79 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CreditDesk } from '../src/desk.ts';
+import { FakeDesk, fakeModel } from './fake-desk.ts';
+
+function setup() {
+  const dataDir = mkdtempSync(join(tmpdir(), 'desk-'));
+  const world = new FakeDesk();
+  const desk = new CreditDesk({ dataDir, capUsd: 1, fake: fakeModel, makeWorld: () => world, quiet: true, retryMs: 1 });
+  desk.startSession({ run_id: 'run-1', world: { mcp_url: 'https://fake', operator_token: 't' }, virtual_now: '2027-01-04T08:00:00Z' });
+  return { desk, world, dataDir };
+}
+const limitCalls = (w: FakeDesk) => w.calls.filter((c) => c.tool === 'credit_set_limit');
+
+test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlooks and the outcome', async () => {
+  const { desk, world, dataDir } = setup();
+  await desk.idle();
+  assert.equal(world.calls.filter((c) => c.tool === 'credit_open_desk').length, 1);
+
+  // week 1
+  const a1 = await desk.deliver({ event_id: 'tick-1', kind: 'tick', virtual_now: '2027-01-04T09:00:00Z' });
+  assert.equal(a1.status, 'accepted');
+  await desk.idle();
+  const w1 = JSON.parse(readFileSync(join(dataDir, 'runs', 'run-1', 'week-01.json'), 'utf8'));
+
+  // the guard: B02's harsh cut lifted (not failing), B01's harsh cut allowed (failing), B04 capped by move size then group
+  const by = (id: string, rule: string) => w1.guard.find((n: any) => n.borrower === id && n.rule === rule);
+  assert.ok(by('B02', 'harsh_step'), 'B02 harsh step corrected');
+  assert.equal(w1.final.limits.B02, 3500);
+  assert.equal(w1.final.limits.B01, 3000);
+  assert.ok(w1.harsh_allowed.includes('B01'));
+  assert.ok(by('B04', 'move_size'));
+  assert.ok(by('B04', 'group_cap'));
+  assert.equal(w1.final.limits.B04 + w1.final.limits.B05, 9000);
+  assert.equal(w1.triage.visits.length, 3);
+  assert.equal(world.calls.filter((c) => c.tool === 'credit_send_officer').length, 2, 'two visits a week');
+  const afterWeek1 = limitCalls(world).length;
+  assert.equal(afterWeek1, 3); // B01, B02, B04 changed; B05 unchanged
+
+  // the same tick again: the first answer, nothing new done
+  const again = await desk.deliver({ event_id: 'tick-1', kind: 'tick', virtual_now: '2027-01-04T09:00:00Z' });
+  assert.deepEqual(again, a1);
+  // a second tick in week 1 (week 1 stays open three days): nothing new either
+  await desk.deliver({ event_id: 'tick-1b', kind: 'tick', virtual_now: '2027-01-05T09:00:00Z' });
+  await desk.idle();
+  assert.equal(limitCalls(world).length, afterWeek1);
+
+  // week 2: outlooks are filed once
+  world.week = 2;
+  await desk.deliver({ event_id: 'tick-2', kind: 'tick', virtual_now: '2027-01-11T09:00:00Z' });
+  await desk.idle();
+  const filed = world.calls.filter((c) => c.tool === 'credit_file_outlook');
+  assert.equal(filed.length, 1);
+  assert.equal((filed[0].args.outlooks as any[]).find((o) => o.borrower === 'B01').chance, 85);
+
+  // after the valuation
+  world.books[0].stopped = true;
+  world.valued = true;
+  await desk.deliver({ event_id: 'tick-final', kind: 'tick', virtual_now: '2027-04-26T09:00:00Z' });
+  await desk.idle();
+  const out = JSON.parse(readFileSync(join(dataDir, 'runs', 'run-1', 'outcome.json'), 'utf8'));
+  assert.deepEqual(out.stopped, ['B01']);
+  assert.ok(out.brier['2'] < 0.02, JSON.stringify(out.brier));
+});
+
+test('stop: no more writes, and a repeated stop gets the first answer', async () => {
+  const { desk, world } = setup();
+  await desk.idle();
+  const s1 = desk.stop({ stop_id: 's1', reason: 'test' });
+  assert.deepEqual(desk.stop({ stop_id: 's1' }), s1);
+  const a = await desk.deliver({ event_id: 'tick-1', kind: 'tick' });
+  assert.equal(a.status, 'ignored');
+  await desk.idle();
+  assert.equal(limitCalls(world).length, 0);
+  assert.equal(desk.status().state, 'stopped');
+});
