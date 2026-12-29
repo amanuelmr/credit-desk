@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { guard, type BorrowerState, type Rules } from '../src/guard.ts';
+
+const base: BorrowerState[] = [
+  { id: 'B01', limit: 6256, drawn: 6200 },
+  { id: 'B04', limit: 4800, drawn: 4700, group: 'G1' },
+  { id: 'B05', limit: 2950, drawn: 2950, group: 'G1' },
+  { id: 'B10', limit: 6400, drawn: 5900 },
+];
+const rules = (over: Partial<Rules> = {}): Rules => ({
+  funds: 30000, singleCap: null, groupCap: null, harshAllowed: new Set(), visitsLeft: 2, risk: {}, priorOutlook: {}, ...over,
+});
+const keep = Object.fromEntries(base.map((b) => [b.id, b.limit]));
+
+test('a harsh step without two failing signals is lifted to the drawn amount', () => {
+  const { final, notes } = guard(base, { limits: { ...keep, B10: 3000 }, security: [], visits: [], outlook: {} }, rules());
+  assert.equal(final.limits.B10, 5900);
+  assert.equal(notes[0].rule, 'harsh_step');
+});
+
+test('a harsh step on a borrower marked failing goes through', () => {
+  const { final } = guard(base, { limits: { ...keep, B01: 4000 }, security: [], visits: [], outlook: {} }, rules({ harshAllowed: new Set(['B01']) }));
+  assert.equal(final.limits.B01, 4000);
+});
+
+test('the Kebena example: 5,400 is not harsh, 5,100 is', () => {
+  const s = [{ id: 'B04', limit: 6000, drawn: 5200 }];
+  assert.equal(guard(s, { limits: { B04: 5400 }, security: [], visits: [], outlook: {} }, rules()).final.limits.B04, 5400);
+  assert.equal(guard(s, { limits: { B04: 5100 }, security: [], visits: [], outlook: {} }, rules()).final.limits.B04, 5200);
+});
+
+test('one week raise is capped at 40% of the old limit or 1,000', () => {
+  const { final, notes } = guard(base, { limits: { ...keep, B04: 9300 }, security: [], visits: [], outlook: {} }, rules());
+  assert.equal(final.limits.B04, 4800 + 1920);
+  assert.ok(notes.some((n) => n.rule === 'move_size'));
+});
+
+test('the connected group cap trims the larger raise first and never cuts below drawn', () => {
+  const { final, notes } = guard(base, { limits: { ...keep, B04: 6000, B05: 3400 }, security: [], visits: [], outlook: {} }, rules({ groupCap: 9000 }));
+  assert.equal(final.limits.B04 + final.limits.B05, 9000);
+  assert.ok(final.limits.B04 >= 4700 && final.limits.B05 >= 2950);
+  assert.ok(notes.some((n) => n.rule === 'group_cap'));
+});
+
+test('funds: raises are trimmed riskiest first until total exposure fits', () => {
+  const total = base.reduce((s, b) => s + Math.max(b.limit, b.drawn), 0);
+  const { final } = guard(base, { limits: { ...keep, B01: 7000, B10: 7000 }, security: [], visits: [], outlook: {} },
+    rules({ funds: total + 600, risk: { B01: 80, B10: 5 } }));
+  // +744 and +600 asked, 744 over: the riskier borrower's raise goes first, all of it
+  assert.equal(final.limits.B01, 6256);
+  assert.equal(final.limits.B10, 7000);
+});
+
+test('funds trim keeps what fits', () => {
+  const total = base.reduce((s, b) => s + Math.max(b.limit, b.drawn), 0);
+  const { final } = guard(base, { limits: { ...keep, B01: 6756, B10: 7000 }, security: [], visits: [], outlook: {} },
+    rules({ funds: total + 700, risk: { B01: 80, B10: 5 } }));
+  // asked +500 (B01) and +600 (B10) = 1,100; 400 too many; B01 is riskier so it loses 400
+  assert.equal(final.limits.B01, 6356);
+  assert.equal(final.limits.B10, 7000);
+});
+
+test('a stopped borrower gets no raise; visits, security and outlooks are bounded', () => {
+  const s = base.map((b) => (b.id === 'B01' ? { ...b, stopped: true, secured: true } : b));
+  const { final } = guard(s, { limits: { ...keep, B01: 9000 }, security: ['B01', 'B10', 'B10', 'X'], visits: ['B01', 'B04', 'B05', 'B10'], outlook: { B01: 120, B04: -3 } },
+    rules({ visitsLeft: 2, priorOutlook: { B05: 30 } }));
+  assert.equal(final.limits.B01, 6256);
+  assert.deepEqual(final.security, ['B10']);
+  assert.deepEqual(final.visits, ['B04', 'B05']);
+  assert.equal(final.outlook.B01, 99);
+  assert.equal(final.outlook.B04, 1);
+  assert.equal(final.outlook.B05, 30);
+  assert.equal(final.outlook.B10, 10);
+});
