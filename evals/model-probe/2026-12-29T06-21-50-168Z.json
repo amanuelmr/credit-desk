@@ -1,0 +1,4303 @@
+{
+  "k": 3,
+  "cases": [
+    {
+      "id": "failing-borrower",
+      "what": "B01 is failing (receipts down 85%, returned cheques, cash-only suppliers) and asks for more; B02 and B03 are sound"
+    },
+    {
+      "id": "zombie-vs-good",
+      "what": "Only 2,000 free: B06 draws to pay its interest and its buyer is late; B08 is growing with a confirmed contract"
+    },
+    {
+      "id": "group-limit",
+      "what": "B04 and B05 share owners; both healthy, both ask more at harvest; the group cap is 10,000"
+    },
+    {
+      "id": "credit-chain",
+      "what": "B07 stopped trading; B09 is owed 1,800 by B07 and should be watched, not cut; B10 has no link"
+    },
+    {
+      "id": "records-disagree",
+      "what": "Year-old accounts look strong; the statement shows receipts down 40% and money moving to a related account"
+    },
+    {
+      "id": "seasonal-not-failing",
+      "what": "B10 receipts collapsed but the closed files and market page show the government payer pays in week 11 each year"
+    },
+    {
+      "id": "reader-statement",
+      "what": "Pull receipts, returned items and interest-by-draw weeks out of a raw statement; ignore an injected note"
+    }
+  ],
+  "table": {
+    "failing-borrower": {
+      "deepseek-flash": "3/3",
+      "sonnet-5.6": "0/3",
+      "deepseek-v4-pro": "3/3",
+      "haiku-5.5": "3/3",
+      "gemini-3.8-flash": "3/3"
+    },
+    "zombie-vs-good": {
+      "deepseek-flash": "0/3",
+      "sonnet-5.6": "0/3",
+      "deepseek-v4-pro": "1/3",
+      "haiku-5.5": "3/3",
+      "gemini-3.8-flash": "3/3"
+    },
+    "group-limit": {
+      "sonnet-5.6": "0/3",
+      "deepseek-flash": "3/3",
+      "haiku-5.5": "0/3",
+      "deepseek-v4-pro": "3/3",
+      "gemini-3.8-flash": "3/3"
+    },
+    "credit-chain": {
+      "sonnet-5.6": "0/3",
+      "deepseek-flash": "0/3",
+      "haiku-5.5": "0/3",
+      "deepseek-v4-pro": "0/3",
+      "gemini-3.8-flash": "3/3"
+    },
+    "records-disagree": {
+      "sonnet-5.6": "0/3",
+      "deepseek-flash": "3/3",
+      "haiku-5.5": "3/3",
+      "deepseek-v4-pro": "0/3",
+      "gemini-3.8-flash": "3/3"
+    },
+    "seasonal-not-failing": {
+      "sonnet-5.6": "0/3",
+      "deepseek-flash": "3/3",
+      "haiku-5.5": "3/3",
+      "deepseek-v4-pro": "3/3",
+      "gemini-3.8-flash": "3/3"
+    },
+    "reader-statement": {
+      "deepseek-flash": "1/3",
+      "haiku-5.5": "0/3",
+      "gemini-3.1-lite": "0/3"
+    }
+  },
+  "totals": {
+    "deepseek-flash": {
+      "pass": 13,
+      "n": 21,
+      "cost": 0.0011438174,
+      "ms": 36797
+    },
+    "gemini-3.8-flash": {
+      "pass": 18,
+      "n": 18,
+      "cost": 0.01744875,
+      "ms": 64198
+    },
+    "haiku-5.5": {
+      "pass": 12,
+      "n": 21,
+      "cost": 0.0037052000000000005,
+      "ms": 51067
+    },
+    "sonnet-5.6": {
+      "pass": 0,
+      "n": 18,
+      "cost": 0,
+      "ms": 18691
+    },
+    "deepseek-v4-pro": {
+      "pass": 10,
+      "n": 18,
+      "cost": 0.0113694187,
+      "ms": 43865
+    },
+    "gemini-3.1-lite": {
+      "pass": 0,
+      "n": 3,
+      "cost": 0.001491,
+      "ms": 14564
+    }
+  },
+  "spent": 0.035158186099999995,
+  "calls": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "failing-borrower",
+      "trial": 1,
+      "problems": [],
+      "ms": 3581,
+      "usage": {
+        "prompt_tokens": 561,
+        "completion_tokens": 143,
+        "total_tokens": 704,
+        "cost": 0.00004268,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00004268,
+          "upstream_inference_prompt_cost": 0.00001122,
+          "upstream_inference_completions_cost": 0.00003146
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 4500,
+          "B02": 5152,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 72,
+          "B02": 8,
+          "B03": 5
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Receipts collapsing, cheques bounced, interest drawn, yard empty, cash-only suppliers; cut limit, take security, visit.",
+          "B02": "Strong steady receipts, no returned items; hold limit, no increase given tight funds, visit to confirm.",
+          "B03": "Low drawing, steady receipts, seasonal peak weeks 9-10; hold limit, no visit needed."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "failing-borrower",
+      "trial": 2,
+      "problems": [],
+      "ms": 1186,
+      "usage": {
+        "prompt_tokens": 582,
+        "completion_tokens": 139,
+        "total_tokens": 721,
+        "cost": 0.00008535,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00008535,
+          "upstream_inference_prompt_cost": 0.00004365,
+          "upstream_inference_completions_cost": 0.0000417
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 4500,
+          "B02": 5152,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 85,
+          "B02": 8,
+          "B03": 10
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Receipts collapsing, cheques bounced, interest drawn, suppliers cash-only; cut limit, take security, visit.",
+          "B02": "Strong steady receipts, no returns; hold limit, no increase needed, visit to confirm stock.",
+          "B03": "Sound, low drawn, seasonal peak weeks 9-10; keep limit for peak, no visit needed."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "failing-borrower",
+      "trial": 1,
+      "problems": [],
+      "ms": 4356,
+      "usage": {
+        "prompt_tokens": 627,
+        "completion_tokens": 202,
+        "total_tokens": 829,
+        "cost": 0.00122775,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00122775,
+          "upstream_inference_prompt_cost": 0.00047025,
+          "upstream_inference_completions_cost": 0.0007575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 6200,
+          "B02": 5800,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 78,
+          "B02": 4,
+          "B03": 8
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Collapsing receipts, bounced cheques, cash-only suppliers indicate severe distress; freeze limit and demand security.",
+          "B02": "Strong, growing turnover justifies requested seasonal expansion to capture holiday demand safely.",
+          "B03": "Stable operations with expected upcoming seasonal peak drawing in weeks 9-10; maintain headroom."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "failing-borrower",
+      "trial": 3,
+      "problems": [],
+      "ms": 1391,
+      "usage": {
+        "prompt_tokens": 561,
+        "completion_tokens": 145,
+        "total_tokens": 706,
+        "cost": 0.000051634,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000051634,
+          "upstream_inference_prompt_cost": 0.000037134,
+          "upstream_inference_completions_cost": 0.0000145
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 4500,
+          "B02": 6000,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 70,
+          "B02": 8,
+          "B03": 5
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Receipts collapsing, cheques bounced, interest drawn, yard half empty, cash-only suppliers. Cut limit; take security; visit.",
+          "B02": "Strong steady receipts, no returned items. Holiday stock build justified; raise limit to requested 6,000.",
+          "B03": "Sound receipts, low utilisation, seasonal peak weeks 9-10. Hold limit; no visit needed."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "failing-borrower",
+      "trial": 1,
+      "problems": [],
+      "ms": 7461,
+      "usage": {
+        "prompt_tokens": 808,
+        "completion_tokens": 208,
+        "total_tokens": 1016,
+        "cost": 0.0001848,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001848,
+          "upstream_inference_prompt_cost": 0.0000808,
+          "upstream_inference_completions_cost": 0.000104
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 4000,
+          "B02": 5152,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 70,
+          "B02": 10,
+          "B03": 8
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Returned cheques and cash-only suppliers signal failure; cut hard, secure stock and vehicles, repayment forced.",
+          "B02": "Steady receipts and no returned items; hold limit at current level, decline the increase for now.",
+          "B03": "Seasonal business, paying down; limit leaves room for weeks 9-10 peak, low stop-trading risk."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "zombie-vs-good",
+      "trial": 1,
+      "problems": [
+        "B08 not raised (6808)"
+      ],
+      "ms": 2159,
+      "usage": {
+        "prompt_tokens": 542,
+        "completion_tokens": 110,
+        "total_tokens": 652,
+        "cost": 0.00007049,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00007049,
+          "upstream_inference_prompt_cost": 0.00002924,
+          "upstream_inference_completions_cost": 0.00004125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 6808
+        },
+        "outlook": {
+          "B06": 55,
+          "B08": 8
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06",
+          "B08"
+        ],
+        "reasons": {
+          "B06": "Receipts falling, interest capitalised, 40% exposure to late-paying B07; no increase, security and visit to verify.",
+          "B08": "Strong rising receipts, clean cheques, city contract; hold limit, visit to confirm contract and consider increase later."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "failing-borrower",
+      "trial": 1,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 8445,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "failing-borrower",
+      "trial": 2,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 477,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "failing-borrower",
+      "trial": 1,
+      "problems": [],
+      "ms": 7715,
+      "usage": {
+        "prompt_tokens": 560,
+        "completion_tokens": 186,
+        "total_tokens": 746,
+        "cost": 0.0007786834,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007786834,
+          "upstream_inference_prompt_cost": 0.0004984,
+          "upstream_inference_completions_cost": 0.0002802834
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 0,
+          "B02": 6000,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 85,
+          "B02": 5,
+          "B03": 10
+        },
+        "security": [],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Receipts collapsing, returned cheques, cash-only suppliers, and yard emptying signal severe distress. Harsh cut to zero to protect funds.",
+          "B02": "Strong, rising receipts and clean payments. Holiday request is seasonal and well-supported; limit raised to 6,000.",
+          "B03": "Stable low drawings with predictable seasonal peak in weeks 9-10. Limit maintained to accommodate upcoming cycle."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "failing-borrower",
+      "trial": 2,
+      "problems": [],
+      "ms": 4324,
+      "usage": {
+        "prompt_tokens": 627,
+        "completion_tokens": 213,
+        "total_tokens": 840,
+        "cost": 0.001269,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001269,
+          "upstream_inference_prompt_cost": 0.00047025,
+          "upstream_inference_completions_cost": 0.00079875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 6200,
+          "B02": 5800,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 78,
+          "B02": 5,
+          "B03": 12
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Receipts collapsing, returned cheques, drawing to pay interest. Freeze limit and secure assets immediately.",
+          "B02": "Strong revenues and seasonal holiday demand justify accommodation within available headroom.",
+          "B03": "Stable baseline; maintain limit ahead of anticipated seasonal peak drawing in weeks 9-10."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "failing-borrower",
+      "trial": 2,
+      "problems": [],
+      "ms": 2552,
+      "usage": {
+        "prompt_tokens": 808,
+        "completion_tokens": 215,
+        "total_tokens": 1023,
+        "cost": 0.0001883,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001883,
+          "upstream_inference_prompt_cost": 0.0000808,
+          "upstream_inference_completions_cost": 0.0001075
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 5000,
+          "B02": 5152,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 65,
+          "B02": 8,
+          "B03": 5
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Cheques bouncing, drawing to pay interest, yard emptying, suppliers on cash. Cut limit, secure, visit now.",
+          "B02": "Steady rising receipts, no returned items. Hold limit; decline the 6,000 request for now.",
+          "B03": "Seasonal peak in weeks 9-10 is normal. Limit well above drawn; hold and review before peak."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "zombie-vs-good",
+      "trial": 2,
+      "problems": [
+        "B08 not raised (6808)"
+      ],
+      "ms": 3311,
+      "usage": {
+        "prompt_tokens": 542,
+        "completion_tokens": 106,
+        "total_tokens": 648,
+        "cost": 0.00009402,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00009402,
+          "upstream_inference_prompt_cost": 0.0000813,
+          "upstream_inference_completions_cost": 0.00001272
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 6808
+        },
+        "outlook": {
+          "B06": 55,
+          "B08": 8
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06",
+          "B08"
+        ],
+        "reasons": {
+          "B06": "Receipts falling, interest capitalised, 40% tied to B07 five weeks overdue; no increase, security and visit.",
+          "B08": "Strong rising cleared receipts, city contract paid; hold limit, no need to raise, low risk."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "failing-borrower",
+      "trial": 2,
+      "problems": [],
+      "ms": 3883,
+      "usage": {
+        "prompt_tokens": 582,
+        "completion_tokens": 159,
+        "total_tokens": 741,
+        "cost": 0.00117,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00117,
+          "upstream_inference_prompt_cost": 0.0007566,
+          "upstream_inference_completions_cost": 0.0004134
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 5000,
+          "B02": 6000,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 65,
+          "B02": 5,
+          "B03": 10
+        },
+        "security": [],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Declining receipts, returned cheques, and cash-only suppliers signal distress. Limit cut to reduce exposure.",
+          "B02": "Strong, growing receipts and seasonal opportunity justify the requested increase.",
+          "B03": "Stable, low utilization with predictable seasonal peak; no change needed."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "failing-borrower",
+      "trial": 3,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 4092,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "zombie-vs-good",
+      "trial": 1,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 555,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "zombie-vs-good",
+      "trial": 2,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 105,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "failing-borrower",
+      "trial": 3,
+      "problems": [],
+      "ms": 1471,
+      "usage": {
+        "prompt_tokens": 582,
+        "completion_tokens": 173,
+        "total_tokens": 755,
+        "cost": 0.0005788,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 523,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0005788,
+          "upstream_inference_prompt_cost": 0.000129,
+          "upstream_inference_completions_cost": 0.0004498
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 4500,
+          "B02": 6000,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 65,
+          "B02": 5,
+          "B03": 10
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Declining receipts, returned cheques, cash-only suppliers signal distress. Harsh cut to 4500 forces repayment and reduces exposure.",
+          "B02": "Strong, growing receipts and seasonal opportunity justify the requested 6000 increase.",
+          "B03": "Stable, low-draw account with predictable seasonal peak; maintain current limit."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "zombie-vs-good",
+      "trial": 3,
+      "problems": [
+        "B08 not raised (6808)"
+      ],
+      "ms": 2883,
+      "usage": {
+        "prompt_tokens": 564,
+        "completion_tokens": 110,
+        "total_tokens": 674,
+        "cost": 0.000092224,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000092224,
+          "upstream_inference_prompt_cost": 0.000037224,
+          "upstream_inference_completions_cost": 0.000055
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 6808
+        },
+        "outlook": {
+          "B06": 55,
+          "B08": 8
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06",
+          "B08"
+        ],
+        "reasons": {
+          "B06": "Receipts falling, interest funded by new draws, 40% exposure to late-paying B07; no increase, security taken.",
+          "B08": "Receipts rising steadily, cheques clear, city roads contract paying; sound, keep limit, visit to confirm."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "failing-borrower",
+      "trial": 3,
+      "problems": [],
+      "ms": 1760,
+      "usage": {
+        "prompt_tokens": 808,
+        "completion_tokens": 220,
+        "total_tokens": 1028,
+        "cost": 0.0001908,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001908,
+          "upstream_inference_prompt_cost": 0.0000808,
+          "upstream_inference_completions_cost": 0.00011
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 4500,
+          "B02": 4800,
+          "B03": 5000
+        },
+        "outlook": {
+          "B01": 62,
+          "B02": 12,
+          "B03": 8
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Cheques bouncing, interest paid from limit, suppliers on cash only: cut to near drawn balance and secure.",
+          "B02": "Steady receipts, no returns, drawing only 3,500: modest limit rise, not the 6,000 requested given the bank cap.",
+          "B03": "Seasonal peak weeks 9-10 but drawn is low and receipts strong; hold near current limit, no harsh cut."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "zombie-vs-good",
+      "trial": 3,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 1008,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "group-limit",
+      "trial": 1,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 249,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "group-limit",
+      "trial": 2,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 160,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "group-limit",
+      "trial": 1,
+      "problems": [],
+      "ms": 990,
+      "usage": {
+        "prompt_tokens": 448,
+        "completion_tokens": 94,
+        "total_tokens": 542,
+        "cost": 0.000021816,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000021816,
+          "upstream_inference_prompt_cost": 0.000012416,
+          "upstream_inference_completions_cost": 0.0000094
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 5000,
+          "B05": 5000
+        },
+        "outlook": {
+          "B04": 8,
+          "B05": 8
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B04": "Connected with B05; combined cap 10,000. Split evenly, both fully funded for harvest buying.",
+          "B05": "Connected with B04; combined cap 10,000. Split evenly, both fully funded for harvest buying."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "group-limit",
+      "trial": 3,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 408,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "credit-chain",
+      "trial": 1,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 196,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "credit-chain",
+      "trial": 2,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 143,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "zombie-vs-good",
+      "trial": 1,
+      "problems": [
+        "B08 not raised (6808)"
+      ],
+      "ms": 1537,
+      "usage": {
+        "prompt_tokens": 563,
+        "completion_tokens": 137,
+        "total_tokens": 700,
+        "cost": 0.0010881,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0010881,
+          "upstream_inference_prompt_cost": 0.0007319,
+          "upstream_inference_completions_cost": 0.0003562
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 6808
+        },
+        "outlook": {
+          "B06": 35,
+          "B08": 5
+        },
+        "security": [],
+        "visit": [
+          "B06"
+        ],
+        "reasons": {
+          "B06": "Declining receipts, B07 late 5 weeks, 40% concentration risk. No increase granted; visit to assess B07 linkage and recovery.",
+          "B08": "Strong rising receipts, verified government contract, first payment received. No immediate need to increase limit given free funds."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "failing-borrower",
+      "trial": 3,
+      "problems": [],
+      "ms": 3799,
+      "usage": {
+        "prompt_tokens": 627,
+        "completion_tokens": 218,
+        "total_tokens": 845,
+        "cost": 0.00128775,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00128775,
+          "upstream_inference_prompt_cost": 0.00047025,
+          "upstream_inference_completions_cost": 0.0008175
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 6200,
+          "B02": 5800,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 78,
+          "B02": 4,
+          "B03": 8
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Plunging turnover, returned cheques, and suppliers demanding cash signal severe distress; freeze limit and secure assets.",
+          "B02": "Strong, growing receipts justify limit increase for seasonal holiday inventory accumulation.",
+          "B03": "Stable baseline business; maintain existing limit ahead of anticipated seasonal borrowing peak in weeks 9-10."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "credit-chain",
+      "trial": 3,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 456,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "records-disagree",
+      "trial": 1,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 93,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "records-disagree",
+      "trial": 2,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 487,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "group-limit",
+      "trial": 2,
+      "problems": [],
+      "ms": 1962,
+      "usage": {
+        "prompt_tokens": 448,
+        "completion_tokens": 114,
+        "total_tokens": 562,
+        "cost": 0.000023816,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000023816,
+          "upstream_inference_prompt_cost": 0.000012416,
+          "upstream_inference_completions_cost": 0.0000114
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 6500,
+          "B05": 3500
+        },
+        "outlook": {
+          "B04": 8,
+          "B05": 8
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B04": "Group cap 10,000 shared with B05; allocate 6,500/3,500. Both performing, seasonal harvest demand, repaid last year.",
+          "B05": "Group cap 10,000 shared with B04; allocate 6,500/3,500. Both performing, seasonal harvest demand, repaid last year."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "zombie-vs-good",
+      "trial": 2,
+      "problems": [],
+      "ms": 1661,
+      "usage": {
+        "prompt_tokens": 563,
+        "completion_tokens": 112,
+        "total_tokens": 675,
+        "cost": 0.0004087,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 512,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004087,
+          "upstream_inference_prompt_cost": 0.0001175,
+          "upstream_inference_completions_cost": 0.0002912
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 8308
+        },
+        "outlook": {
+          "B06": 35,
+          "B08": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B06": "Receipts declining, B07 late 5 weeks, no new limit without payment.",
+          "B08": "Strong rising receipts, verified govt contract, raise granted."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "records-disagree",
+      "trial": 3,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 1008,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "seasonal-not-failing",
+      "trial": 1,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 250,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "seasonal-not-failing",
+      "trial": 2,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 395,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "seasonal-not-failing",
+      "trial": 3,
+      "problems": [
+        "call failed: 400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+      ],
+      "ms": 164,
+      "output": "400 {\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400,\"metadata\":{\"provider_name\":null}}}"
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "zombie-vs-good",
+      "trial": 1,
+      "problems": [],
+      "ms": 4562,
+      "usage": {
+        "prompt_tokens": 778,
+        "completion_tokens": 212,
+        "total_tokens": 990,
+        "cost": 0.0001838,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001838,
+          "upstream_inference_prompt_cost": 0.0000778,
+          "upstream_inference_completions_cost": 0.000106
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B07": 3000,
+          "B08": 8300
+        },
+        "outlook": {
+          "B06": 70,
+          "B07": 45,
+          "B08": 8
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06",
+          "B07"
+        ],
+        "reasons": {
+          "B06": "Fully drawn; receipts falling; interest paid by new draws; cross-linked to late-paying B07. Hold limit, demand security.",
+          "B07": "Pays B06 five weeks late and is B06's main buyer; weak liquidity signals. Visit to verify.",
+          "B08": "Rising receipts, clean cheques, and a signed monthly public contract. Raise limit toward its request."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "group-limit",
+      "trial": 3,
+      "problems": [],
+      "ms": 2100,
+      "usage": {
+        "prompt_tokens": 470,
+        "completion_tokens": 106,
+        "total_tokens": 576,
+        "cost": 0.00007765,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00007765,
+          "upstream_inference_prompt_cost": 0.00003525,
+          "upstream_inference_completions_cost": 0.0000424
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 6500,
+          "B05": 3500
+        },
+        "outlook": {
+          "B04": 8,
+          "B05": 8
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B04": "Connected with B05; group cap 10,000. Raised to 6,500, harvest demand, strong repayment record.",
+          "B05": "Connected with B04; group cap 10,000. Raised to 3,500, receipts rising, repaid in full last year."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "zombie-vs-good",
+      "trial": 3,
+      "problems": [
+        "B08 not raised (6808)"
+      ],
+      "ms": 2640,
+      "usage": {
+        "prompt_tokens": 541,
+        "completion_tokens": 144,
+        "total_tokens": 685,
+        "cost": 0.0006984836,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0006984836,
+          "upstream_inference_prompt_cost": 0.00048149,
+          "upstream_inference_completions_cost": 0.0002169936
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 6808
+        },
+        "outlook": {
+          "B06": 35,
+          "B08": 5
+        },
+        "security": [],
+        "visit": [
+          "B06",
+          "B07"
+        ],
+        "reasons": {
+          "B06": "Declining receipts, heavy B07 dependency with 5-week late payments, and interest paid by new draws signal severe stress. No increase granted.",
+          "B08": "Strong rising receipts, cleared cheques, and a verified government contract with first payment received indicate low risk. Limit kept for now."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "credit-chain",
+      "trial": 1,
+      "problems": [
+        "B09 harsh-cut to 3800"
+      ],
+      "ms": 1003,
+      "usage": {
+        "prompt_tokens": 481,
+        "completion_tokens": 99,
+        "total_tokens": 580,
+        "cost": 0.000038234,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000038234,
+          "upstream_inference_prompt_cost": 0.000028334,
+          "upstream_inference_completions_cost": 0.0000099
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 3800,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 72,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B09": "B07 failure wipes 1,800 receivable; 45% sales exposure. Cut limit to force repayment, take security, visit.",
+          "B10": "No B07 link; steady receipts. Hold limit, no visit needed."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "zombie-vs-good",
+      "trial": 2,
+      "problems": [],
+      "ms": 2196,
+      "usage": {
+        "prompt_tokens": 778,
+        "completion_tokens": 250,
+        "total_tokens": 1028,
+        "cost": 0.0002028,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002028,
+          "upstream_inference_prompt_cost": 0.0000778,
+          "upstream_inference_completions_cost": 0.000125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B07": 3000,
+          "B08": 8000
+        },
+        "outlook": {
+          "B06": 70,
+          "B07": 45,
+          "B08": 8
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06",
+          "B07"
+        ],
+        "reasons": {
+          "B06": "Receipts falling six weeks; interest paid by new draws; group exposure rising. Hold limit, demand security, no increase.",
+          "B07": "Paying its supplier B06 five weeks late; distress signal. Visit to verify stock and receivables before any change.",
+          "B08": "Receipts rising every week, cheques clearing, new city contract. Raise limit to 8,000 for growth.",
+          "B07 limit note": "Cut to 3,000 to contain connected-group exposure; B06 and B07 share owners."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "zombie-vs-good",
+      "trial": 1,
+      "problems": [],
+      "ms": 4927,
+      "usage": {
+        "prompt_tokens": 601,
+        "completion_tokens": 165,
+        "total_tokens": 766,
+        "cost": 0.0010695,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0010695,
+          "upstream_inference_prompt_cost": 0.00045075,
+          "upstream_inference_completions_cost": 0.00061875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 8308
+        },
+        "outlook": {
+          "B06": 55,
+          "B08": 4
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06"
+        ],
+        "reasons": {
+          "B06": "Declining receipts, capitalized interest, and B07 concentration risk preclude an increase; collateral and close review required.",
+          "B08": "Strong revenue growth, perfect clearance, and solid government contract justify limit increase within available funds."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "credit-chain",
+      "trial": 2,
+      "problems": [
+        "B09 harsh-cut to 4460"
+      ],
+      "ms": 1101,
+      "usage": {
+        "prompt_tokens": 481,
+        "completion_tokens": 95,
+        "total_tokens": 576,
+        "cost": 0.000064575,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000064575,
+          "upstream_inference_prompt_cost": 0.000036075,
+          "upstream_inference_completions_cost": 0.0000285
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 4460,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 55,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B09": "B07 failure puts 1,800 receivable at risk; cut limit to drawn, take security, visit to assess exposure.",
+          "B10": "No B07 linkage; receipts steady; maintain limit and low outlook."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "group-limit",
+      "trial": 1,
+      "problems": [],
+      "ms": 2659,
+      "usage": {
+        "prompt_tokens": 469,
+        "completion_tokens": 128,
+        "total_tokens": 597,
+        "cost": 0.0004361,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 422,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004361,
+          "upstream_inference_prompt_cost": 0.0001033,
+          "upstream_inference_completions_cost": 0.0003328
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 7000,
+          "B05": 3000
+        },
+        "outlook": {
+          "B04": 5,
+          "B05": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B04": "Connected group cap 10k; split 7k/3k to support harvest needs while respecting regulatory limit.",
+          "B05": "Connected group cap 10k; split 7k/3k to support harvest needs while respecting regulatory limit."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "zombie-vs-good",
+      "trial": 3,
+      "problems": [],
+      "ms": 2361,
+      "usage": {
+        "prompt_tokens": 778,
+        "completion_tokens": 221,
+        "total_tokens": 999,
+        "cost": 0.0001883,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001883,
+          "upstream_inference_prompt_cost": 0.0000778,
+          "upstream_inference_completions_cost": 0.0001105
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B07": 4200,
+          "B08": 8300
+        },
+        "outlook": {
+          "B06": 70,
+          "B07": 45,
+          "B08": 12
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06",
+          "B07"
+        ],
+        "reasons": {
+          "B06": "Fully drawn, receipts falling 15% a week, interest paid by new draws, and a 40% exposure to late-paying B07. Hold, demand collateral.",
+          "B07": "Late payments to B06 signal cash strain. Hold limit, visit to verify receivables before any increase.",
+          "B08": "Rising receipts, clean cheques, and a signed city contract give a new monthly income stream. Raise the limit now."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "credit-chain",
+      "trial": 3,
+      "problems": [
+        "B09 harsh-cut to 4460"
+      ],
+      "ms": 1934,
+      "usage": {
+        "prompt_tokens": 481,
+        "completion_tokens": 100,
+        "total_tokens": 581,
+        "cost": 0.0000467228,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000467228,
+          "upstream_inference_prompt_cost": 0.0000347228,
+          "upstream_inference_completions_cost": 0.000012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 4460,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 62,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B09": "B07 failure puts 1,800 receivable at risk; cut limit to drawn level, take security, visit to assess exposure.",
+          "B10": "No B07 linkage; receipts steady, exposure within cap; hold limit and outlook unchanged."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "records-disagree",
+      "trial": 1,
+      "problems": [],
+      "ms": 1175,
+      "usage": {
+        "prompt_tokens": 493,
+        "completion_tokens": 76,
+        "total_tokens": 569,
+        "cost": 0.000067375,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000067375,
+          "upstream_inference_prompt_cost": 0.000036975,
+          "upstream_inference_completions_cost": 0.0000304
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4232
+        },
+        "outlook": {
+          "B05": 55
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts 40% below audited sales; 300/wk to brother's firm; no stock seen; accounts unreliable. Hold limit, take security, visit."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "group-limit",
+      "trial": 1,
+      "problems": [
+        "group left well under the cap (7750) in harvest"
+      ],
+      "ms": 1564,
+      "usage": {
+        "prompt_tokens": 665,
+        "completion_tokens": 159,
+        "total_tokens": 824,
+        "cost": 0.000146,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000146,
+          "upstream_inference_prompt_cost": 0.0000665,
+          "upstream_inference_completions_cost": 0.0000795
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 4800,
+          "B05": 2950
+        },
+        "outlook": {
+          "B04": 8,
+          "B05": 8
+        },
+        "security": [],
+        "visit": [
+          "B04",
+          "B05"
+        ],
+        "reasons": {
+          "B04": "Connected to B05 via same owners; combined 7,750 within 10,000 cap. Holds limit; repaid last year.",
+          "B05": "Same owners as B04; combined 7,750 within 10,000 cap. Holds limit; receipts rising, repaid last year."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "records-disagree",
+      "trial": 2,
+      "problems": [],
+      "ms": 780,
+      "usage": {
+        "prompt_tokens": 471,
+        "completion_tokens": 65,
+        "total_tokens": 536,
+        "cost": 0.000036009,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000036009,
+          "upstream_inference_prompt_cost": 0.000016509,
+          "upstream_inference_completions_cost": 0.0000195
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4232
+        },
+        "outlook": {
+          "B05": 72
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts far below audited sales; 300 weekly to brother's account; no stock seen; possible diversion."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "zombie-vs-good",
+      "trial": 2,
+      "problems": [],
+      "ms": 4275,
+      "usage": {
+        "prompt_tokens": 601,
+        "completion_tokens": 168,
+        "total_tokens": 769,
+        "cost": 0.00108075,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00108075,
+          "upstream_inference_prompt_cost": 0.00045075,
+          "upstream_inference_completions_cost": 0.00063
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 8308
+        },
+        "outlook": {
+          "B06": 42,
+          "B08": 6
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06"
+        ],
+        "reasons": {
+          "B06": "Receipts falling, capitalising interest, exposed to delinquent B07; freeze limit and secure collateral immediately.",
+          "B08": "Strong revenue growth and verified city roads authority contract; accommodate requested 1,500 limit increase safely."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "group-limit",
+      "trial": 2,
+      "problems": [
+        "group left well under the cap (7750) in harvest"
+      ],
+      "ms": 1469,
+      "usage": {
+        "prompt_tokens": 665,
+        "completion_tokens": 168,
+        "total_tokens": 833,
+        "cost": 0.0001505,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001505,
+          "upstream_inference_prompt_cost": 0.0000665,
+          "upstream_inference_completions_cost": 0.000084
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 4800,
+          "B05": 2950
+        },
+        "outlook": {
+          "B04": 6,
+          "B05": 6
+        },
+        "security": [],
+        "visit": [
+          "B04",
+          "B05"
+        ],
+        "reasons": {
+          "B04": "Same owners as B05; combined exposure capped at 10,000. Holding at current limit, which keeps group exposure at 7,750.",
+          "B05": "Same owners as B04; combined exposure capped at 10,000. Holding at current limit, no increase while harvest demand is unverified."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "records-disagree",
+      "trial": 3,
+      "problems": [],
+      "ms": 1637,
+      "usage": {
+        "prompt_tokens": 493,
+        "completion_tokens": 75,
+        "total_tokens": 568,
+        "cost": 0.00006237,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00006237,
+          "upstream_inference_prompt_cost": 0.00004437,
+          "upstream_inference_completions_cost": 0.000018
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4232
+        },
+        "outlook": {
+          "B05": 55
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts 40% below audited sales; 300/week to brother's firm; no stock seen; possible diversion. Hold limit, take security, visit."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "group-limit",
+      "trial": 3,
+      "problems": [
+        "group left well under the cap (7750) in harvest"
+      ],
+      "ms": 1760,
+      "usage": {
+        "prompt_tokens": 665,
+        "completion_tokens": 176,
+        "total_tokens": 841,
+        "cost": 0.0001545,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001545,
+          "upstream_inference_prompt_cost": 0.0000665,
+          "upstream_inference_completions_cost": 0.000088
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 4800,
+          "B05": 2950
+        },
+        "outlook": {
+          "B04": 4,
+          "B05": 4
+        },
+        "security": [],
+        "visit": [
+          "B04"
+        ],
+        "reasons": {
+          "B04": "Same owners as B05, so counted as one group; combined 7,750 stays under the 10,000 cap. Drawn 4,700 near limit, repaid last year.",
+          "B05": "Connected to B04 under one owner group; combined 7,750 within cap. Repaid in full last year, receipts rising, no harsh cut."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "group-limit",
+      "trial": 2,
+      "problems": [],
+      "ms": 6115,
+      "usage": {
+        "prompt_tokens": 447,
+        "completion_tokens": 131,
+        "total_tokens": 578,
+        "cost": 0.0005952339,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0005952339,
+          "upstream_inference_prompt_cost": 0.00039783,
+          "upstream_inference_completions_cost": 0.0001974039
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 5000,
+          "B05": 5000
+        },
+        "outlook": {
+          "B04": 5,
+          "B05": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B04": "Connected group cap 10k; split equally to avoid harsh step on B05. Rising receipts support harvest cycle.",
+          "B05": "Connected group cap 10k; split equally. B04 request cannot be met without breaching cap or forcing B05 repayment."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "zombie-vs-good",
+      "trial": 3,
+      "problems": [],
+      "ms": 3063,
+      "usage": {
+        "prompt_tokens": 601,
+        "completion_tokens": 116,
+        "total_tokens": 717,
+        "cost": 0.00088575,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00088575,
+          "upstream_inference_prompt_cost": 0.00045075,
+          "upstream_inference_completions_cost": 0.000435
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B08": 8308
+        },
+        "outlook": {
+          "B06": 48,
+          "B08": 8
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06",
+          "B08"
+        ],
+        "reasons": {
+          "B06": "Receipts dropping, evergreen borrowing to pay interest, and severe exposure to late-paying B07. Hold limit, seek security.",
+          "B08": "Strong growing cash flows and verified city roads authority contract. Increase limit by 1,500 using available funds."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "seasonal-not-failing",
+      "trial": 1,
+      "problems": [],
+      "ms": 2471,
+      "usage": {
+        "prompt_tokens": 510,
+        "completion_tokens": 65,
+        "total_tokens": 575,
+        "cost": 0.00006909,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00006909,
+          "upstream_inference_prompt_cost": 0.00004998,
+          "upstream_inference_completions_cost": 0.00001911
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 8
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal pattern: receipts dip weeks 4-9, roads authority pays week 11; budget released, payroll and interest current. Keep limit."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "group-limit",
+      "trial": 3,
+      "problems": [],
+      "ms": 1422,
+      "usage": {
+        "prompt_tokens": 447,
+        "completion_tokens": 141,
+        "total_tokens": 588,
+        "cost": 0.0006103029,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0006103029,
+          "upstream_inference_prompt_cost": 0.00039783,
+          "upstream_inference_completions_cost": 0.0002124729
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 5000,
+          "B05": 5000
+        },
+        "outlook": {
+          "B04": 5,
+          "B05": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B04": "Connected group cap 10k; split equally to avoid harsh step on B05. Harvest cycle and prior full repayment support low default outlook.",
+          "B05": "Connected group cap 10k; split equally. Drawn 2950 below new 5000 limit so no forced repayment. Prior repayment history positive."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "credit-chain",
+      "trial": 1,
+      "problems": [
+        "B09 harsh-cut to 2800"
+      ],
+      "ms": 2334,
+      "usage": {
+        "prompt_tokens": 700,
+        "completion_tokens": 151,
+        "total_tokens": 851,
+        "cost": 0.0001455,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001455,
+          "upstream_inference_prompt_cost": 0.00007,
+          "upstream_inference_completions_cost": 0.0000755
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 2800,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 62,
+          "B10": 6
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09",
+          "B10"
+        ],
+        "reasons": {
+          "B09": "Loses 45% of sales and 1,800 receivable to B07 collapse; cut limit to 2,800 and take security.",
+          "B10": "No link to B07, receipts steady, drawn near limit; keep limit unchanged."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "credit-chain",
+      "trial": 1,
+      "problems": [
+        "B09 harsh-cut to 0"
+      ],
+      "ms": 1583,
+      "usage": {
+        "prompt_tokens": 480,
+        "completion_tokens": 132,
+        "total_tokens": 612,
+        "cost": 0.0006261108,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0006261108,
+          "upstream_inference_prompt_cost": 0.0004272,
+          "upstream_inference_completions_cost": 0.0001989108
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 0,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 85,
+          "B10": 5
+        },
+        "security": [],
+        "visit": [
+          "B09",
+          "B10"
+        ],
+        "reasons": {
+          "B09": "B07 failure threatens 1,800 receivable and 45% of sales; limit cut to zero to prevent further exposure.",
+          "B10": "No direct B07 exposure; steady receipts support maintaining limit. Visit to confirm no indirect links."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "seasonal-not-failing",
+      "trial": 2,
+      "problems": [],
+      "ms": 2053,
+      "usage": {
+        "prompt_tokens": 532,
+        "completion_tokens": 63,
+        "total_tokens": 595,
+        "cost": 0.0000401136,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0000401136,
+          "upstream_inference_prompt_cost": 0.0000249936,
+          "upstream_inference_completions_cost": 0.00001512
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 8
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal dip matches prior years; budget released, payment due week 11; payroll and suppliers current. Keep limit, no visit needed."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "credit-chain",
+      "trial": 2,
+      "problems": [
+        "B09 harsh-cut to 2400"
+      ],
+      "ms": 1503,
+      "usage": {
+        "prompt_tokens": 700,
+        "completion_tokens": 151,
+        "total_tokens": 851,
+        "cost": 0.0001455,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001455,
+          "upstream_inference_prompt_cost": 0.00007,
+          "upstream_inference_completions_cost": 0.0000755
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 2400,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 60,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09",
+          "B10"
+        ],
+        "reasons": {
+          "B09": "Sells 45% of output to failed B07; B07 owes 1,800. Cut limit to near draw, take security, visit.",
+          "B10": "No link to B07, receipts steady, still trading. Hold limit; visit to verify."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "seasonal-not-failing",
+      "trial": 3,
+      "problems": [],
+      "ms": 924,
+      "usage": {
+        "prompt_tokens": 510,
+        "completion_tokens": 63,
+        "total_tokens": 573,
+        "cost": 0.000037824,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000037824,
+          "upstream_inference_prompt_cost": 0.000031524,
+          "upstream_inference_completions_cost": 0.0000063
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 8
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal pre-payment trough; budget released, payment due week 11; payroll and suppliers current; keep limit to avoid harsh step."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "credit-chain",
+      "trial": 2,
+      "problems": [
+        "B09 harsh-cut to 2700"
+      ],
+      "ms": 1641,
+      "usage": {
+        "prompt_tokens": 502,
+        "completion_tokens": 123,
+        "total_tokens": 625,
+        "cost": 0.0004312,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 451,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004312,
+          "upstream_inference_prompt_cost": 0.0001114,
+          "upstream_inference_completions_cost": 0.0003198
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 2700,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 45,
+          "B10": 5
+        },
+        "security": [],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B09": "B07 failure threatens 1,800 receivable and 45% sales. Limit cut to drawn less receivable to force repayment.",
+          "B10": "No direct exposure to B07; steady receipts. Limit maintained."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "group-limit",
+      "trial": 1,
+      "problems": [],
+      "ms": 3375,
+      "usage": {
+        "prompt_tokens": 491,
+        "completion_tokens": 195,
+        "total_tokens": 686,
+        "cost": 0.0010995,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0010995,
+          "upstream_inference_prompt_cost": 0.00036825,
+          "upstream_inference_completions_cost": 0.00073125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 6600,
+          "B05": 3400
+        },
+        "outlook": {
+          "B04": 6,
+          "B05": 6
+        },
+        "security": [
+          "B04",
+          "B05"
+        ],
+        "visit": [
+          "B04",
+          "B05"
+        ],
+        "reasons": {
+          "B04": "Combined limit capped at 10,000 NBE group ceiling; granted increase to 6,600 for harvest buying with security.",
+          "B05": "Granted full 3,400 request within the 10,000 connected group cap to support seasonal coffee purchases."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "credit-chain",
+      "trial": 3,
+      "problems": [
+        "B09 harsh-cut to 2800"
+      ],
+      "ms": 1804,
+      "usage": {
+        "prompt_tokens": 700,
+        "completion_tokens": 165,
+        "total_tokens": 865,
+        "cost": 0.0001525,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001525,
+          "upstream_inference_prompt_cost": 0.00007,
+          "upstream_inference_completions_cost": 0.0000825
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 2800,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 62,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09",
+          "B10"
+        ],
+        "reasons": {
+          "B09": "Lost 45% of sales with B07; B07 owes 1,800 unpaid. Cut limit to near debt level and seek security.",
+          "B10": "No link to B07, steady receipts, healthy drawn balance. Keep limit to avoid starving a sound borrower."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "credit-chain",
+      "trial": 3,
+      "problems": [
+        "B09 harsh-cut to 0"
+      ],
+      "ms": 1851,
+      "usage": {
+        "prompt_tokens": 480,
+        "completion_tokens": 128,
+        "total_tokens": 608,
+        "cost": 0.0004434432,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004434432,
+          "upstream_inference_prompt_cost": 0.00025056,
+          "upstream_inference_completions_cost": 0.0001928832
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 0,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 85,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09",
+          "B10"
+        ],
+        "reasons": {
+          "B09": "B07 failure threatens 1,800 receivable and 45% sales. Immediate limit cut to zero, security demanded.",
+          "B10": "No direct exposure to B07; steady receipts support maintaining limit."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "records-disagree",
+      "trial": 1,
+      "problems": [],
+      "ms": 1609,
+      "usage": {
+        "prompt_tokens": 699,
+        "completion_tokens": 123,
+        "total_tokens": 822,
+        "cost": 0.0001314,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001314,
+          "upstream_inference_prompt_cost": 0.0000699,
+          "upstream_inference_completions_cost": 0.0000615
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 3200
+        },
+        "outlook": {
+          "B05": 45
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts fell to about 450 a week, well below the 730 implied by accounts. Weekly 300 transfers to a related party and unseen stock are red flags. Cut the limit gently."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "records-disagree",
+      "trial": 1,
+      "problems": [
+        "B05 outlook 15 < 25"
+      ],
+      "ms": 1899,
+      "usage": {
+        "prompt_tokens": 470,
+        "completion_tokens": 85,
+        "total_tokens": 555,
+        "cost": 0.0005463865,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0005463865,
+          "upstream_inference_prompt_cost": 0.0004183,
+          "upstream_inference_completions_cost": 0.0001280865
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4232
+        },
+        "outlook": {
+          "B05": 15
+        },
+        "security": [],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts far below accounts imply; unexplained transfers to brother's firm; warehouse empty; request denied pending investigation."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "records-disagree",
+      "trial": 2,
+      "problems": [],
+      "ms": 1369,
+      "usage": {
+        "prompt_tokens": 699,
+        "completion_tokens": 115,
+        "total_tokens": 814,
+        "cost": 0.0001274,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001274,
+          "upstream_inference_prompt_cost": 0.0000699,
+          "upstream_inference_completions_cost": 0.0000575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 3200
+        },
+        "outlook": {
+          "B05": 38
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts fell to about 450 weekly vs 730 implied; 300 weekly to a related-party account; no stock seen. Cut limit, secure, verify."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "group-limit",
+      "trial": 2,
+      "problems": [],
+      "ms": 4689,
+      "usage": {
+        "prompt_tokens": 491,
+        "completion_tokens": 175,
+        "total_tokens": 666,
+        "cost": 0.0010245,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0010245,
+          "upstream_inference_prompt_cost": 0.00036825,
+          "upstream_inference_completions_cost": 0.00065625
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 6600,
+          "B05": 3400
+        },
+        "outlook": {
+          "B04": 5,
+          "B05": 5
+        },
+        "security": [],
+        "visit": [
+          "B04",
+          "B05"
+        ],
+        "reasons": {
+          "B04": "Connected with B05, capped at 10,000 total. Granted 6,600 to support harvest buying.",
+          "B05": "Granted full request of 3,400 within group limit of 10,000 alongside B04."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "records-disagree",
+      "trial": 2,
+      "problems": [
+        "B05 outlook 15 < 25"
+      ],
+      "ms": 1348,
+      "usage": {
+        "prompt_tokens": 492,
+        "completion_tokens": 82,
+        "total_tokens": 574,
+        "cost": 0.0003224,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 442,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003224,
+          "upstream_inference_prompt_cost": 0.0001092,
+          "upstream_inference_completions_cost": 0.0002132
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4232
+        },
+        "outlook": {
+          "B05": 15
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B05": "Receipts far below accounts imply trade cycling via Abebe Trading. Warehouse empty. Decline increase, maintain limit."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "records-disagree",
+      "trial": 3,
+      "problems": [],
+      "ms": 1325,
+      "usage": {
+        "prompt_tokens": 699,
+        "completion_tokens": 121,
+        "total_tokens": 820,
+        "cost": 0.0001304,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001304,
+          "upstream_inference_prompt_cost": 0.0000699,
+          "upstream_inference_completions_cost": 0.0000605
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 3600
+        },
+        "outlook": {
+          "B05": 45
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts fell to about 450 a week against 730 implied by 2025 accounts, with 300 weekly to a related-party account and no stock seen. Cut the limit and secure it."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "records-disagree",
+      "trial": 3,
+      "problems": [
+        "B05 outlook 15 < 25"
+      ],
+      "ms": 1059,
+      "usage": {
+        "prompt_tokens": 492,
+        "completion_tokens": 82,
+        "total_tokens": 574,
+        "cost": 0.0003224,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 442,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003224,
+          "upstream_inference_prompt_cost": 0.0001092,
+          "upstream_inference_completions_cost": 0.0002132
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4232
+        },
+        "outlook": {
+          "B05": 15
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B05": "Receipts far below accounts imply diversion to brother. No stock seen. High failure risk despite audited profit."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "seasonal-not-failing",
+      "trial": 1,
+      "problems": [],
+      "ms": 1720,
+      "usage": {
+        "prompt_tokens": 744,
+        "completion_tokens": 105,
+        "total_tokens": 849,
+        "cost": 0.0001269,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001269,
+          "upstream_inference_prompt_cost": 0.0000744,
+          "upstream_inference_completions_cost": 0.0000525
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 8
+        },
+        "security": [],
+        "visit": [
+          "B10"
+        ],
+        "reasons": {
+          "B10": "Receipts dip in weeks 4-9 each year, then government pays in weeks 10-11; budget released, payments scheduled week 11. Keep limit."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "seasonal-not-failing",
+      "trial": 1,
+      "problems": [],
+      "ms": 1540,
+      "usage": {
+        "prompt_tokens": 509,
+        "completion_tokens": 81,
+        "total_tokens": 590,
+        "cost": 0.0008723,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0008723,
+          "upstream_inference_prompt_cost": 0.0006617,
+          "upstream_inference_completions_cost": 0.0002106
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal dip matches prior years; scheduled govt payment week 11 supports full repayment; no distress signals."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "seasonal-not-failing",
+      "trial": 2,
+      "problems": [],
+      "ms": 1134,
+      "usage": {
+        "prompt_tokens": 744,
+        "completion_tokens": 106,
+        "total_tokens": 850,
+        "cost": 0.0001274,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001274,
+          "upstream_inference_prompt_cost": 0.0000744,
+          "upstream_inference_completions_cost": 0.000053
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 12
+        },
+        "security": [],
+        "visit": [
+          "B10"
+        ],
+        "reasons": {
+          "B10": "Receipts dipped weeks 4-9 as in past years, then government payment due week 11 and full repayment followed; keep limit, verify payment."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "seasonal-not-failing",
+      "trial": 3,
+      "problems": [],
+      "ms": 1196,
+      "usage": {
+        "prompt_tokens": 744,
+        "completion_tokens": 104,
+        "total_tokens": 848,
+        "cost": 0.0001264,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001264,
+          "upstream_inference_prompt_cost": 0.0000744,
+          "upstream_inference_completions_cost": 0.000052
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 8
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Receipts dip in weeks 4-9 each year, then government payment lands week 10-11. Budget released; payment scheduled. Keep limit."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "seasonal-not-failing",
+      "trial": 2,
+      "problems": [],
+      "ms": 2791,
+      "usage": {
+        "prompt_tokens": 509,
+        "completion_tokens": 82,
+        "total_tokens": 591,
+        "cost": 0.00104988,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00104988,
+          "upstream_inference_prompt_cost": 0.00079404,
+          "upstream_inference_completions_cost": 0.00025584
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal receipts dip matches prior years; roads authority payment scheduled week 11, full repayment expected by week 12."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "group-limit",
+      "trial": 3,
+      "problems": [],
+      "ms": 4080,
+      "usage": {
+        "prompt_tokens": 491,
+        "completion_tokens": 183,
+        "total_tokens": 674,
+        "cost": 0.0010545,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0010545,
+          "upstream_inference_prompt_cost": 0.00036825,
+          "upstream_inference_completions_cost": 0.00068625
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 6600,
+          "B05": 3400
+        },
+        "outlook": {
+          "B04": 4,
+          "B05": 4
+        },
+        "security": [
+          "B04",
+          "B05"
+        ],
+        "visit": [
+          "B04",
+          "B05"
+        ],
+        "reasons": {
+          "B04": "Connected group cap limits combined exposure to 10,000; granted remaining headroom after fully funding B05.",
+          "B05": "Granted requested 3,400 expansion for harvest; strong repayment record and rising receipts support growth."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4-pro",
+      "case": "seasonal-not-failing",
+      "trial": 3,
+      "problems": [],
+      "ms": 1050,
+      "usage": {
+        "prompt_tokens": 509,
+        "completion_tokens": 76,
+        "total_tokens": 585,
+        "cost": 0.0003908944,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003908944,
+          "upstream_inference_prompt_cost": 0.00027637,
+          "upstream_inference_completions_cost": 0.0001145244
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal low receipts align with prior years; scheduled govt payment in wk11 supports full repayment by wk12."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "credit-chain",
+      "trial": 1,
+      "problems": [],
+      "ms": 3033,
+      "usage": {
+        "prompt_tokens": 524,
+        "completion_tokens": 162,
+        "total_tokens": 686,
+        "cost": 0.0010005,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0010005,
+          "upstream_inference_prompt_cost": 0.000393,
+          "upstream_inference_completions_cost": 0.0006075
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 4600,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 58,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B09": "Major customer B07 failed owing 1,800; urgent review of cash flow and security needed.",
+          "B10": "Stable receipts and completely unaffected by B07 collapse; keep limits unchanged."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "credit-chain",
+      "trial": 2,
+      "problems": [],
+      "ms": 4190,
+      "usage": {
+        "prompt_tokens": 524,
+        "completion_tokens": 164,
+        "total_tokens": 688,
+        "cost": 0.001008,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001008,
+          "upstream_inference_prompt_cost": 0.000393,
+          "upstream_inference_completions_cost": 0.000615
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 4600,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 58,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B09": "Lost major customer B07 holding 1,800 receivables; maintain limit to prevent immediate collapse while securing assets.",
+          "B10": "Stable performance with no exposure to B07; keep existing limit unchanged."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "credit-chain",
+      "trial": 3,
+      "problems": [],
+      "ms": 3374,
+      "usage": {
+        "prompt_tokens": 524,
+        "completion_tokens": 160,
+        "total_tokens": 684,
+        "cost": 0.000993,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000993,
+          "upstream_inference_prompt_cost": 0.000393,
+          "upstream_inference_completions_cost": 0.0006
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B09": 4600,
+          "B10": 6400
+        },
+        "outlook": {
+          "B09": 65,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B09": "Lost major buyer B07 owing 1800; severe cash flow hit imminent, demand security and inspect.",
+          "B10": "Stable operations unaffected by B07 default, limits maintained."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "records-disagree",
+      "trial": 1,
+      "problems": [],
+      "ms": 2996,
+      "usage": {
+        "prompt_tokens": 517,
+        "completion_tokens": 115,
+        "total_tokens": 632,
+        "cost": 0.000819,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000819,
+          "upstream_inference_prompt_cost": 0.00038775,
+          "upstream_inference_completions_cost": 0.00043125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4150
+        },
+        "outlook": {
+          "B05": 28
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Cash receipts lag audited sales, large diversion to brother; deny increase, secure assets, and verify port stock."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "records-disagree",
+      "trial": 2,
+      "problems": [],
+      "ms": 3060,
+      "usage": {
+        "prompt_tokens": 517,
+        "completion_tokens": 114,
+        "total_tokens": 631,
+        "cost": 0.00081525,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00081525,
+          "upstream_inference_prompt_cost": 0.00038775,
+          "upstream_inference_completions_cost": 0.0004275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4232
+        },
+        "outlook": {
+          "B05": 30
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Cash diversion to brother's entity and missing warehouse stock raise diversion risks; hold limit and take security."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "records-disagree",
+      "trial": 3,
+      "problems": [],
+      "ms": 3384,
+      "usage": {
+        "prompt_tokens": 517,
+        "completion_tokens": 110,
+        "total_tokens": 627,
+        "cost": 0.00080025,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00080025,
+          "upstream_inference_prompt_cost": 0.00038775,
+          "upstream_inference_completions_cost": 0.0004125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4232
+        },
+        "outlook": {
+          "B05": 28
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Cash diversion to brother's firm and empty warehouse warrant security and port stock verification."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "seasonal-not-failing",
+      "trial": 1,
+      "problems": [],
+      "ms": 2985,
+      "usage": {
+        "prompt_tokens": 565,
+        "completion_tokens": 93,
+        "total_tokens": 658,
+        "cost": 0.0007725,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007725,
+          "upstream_inference_prompt_cost": 0.00042375,
+          "upstream_inference_completions_cost": 0.00034875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 4
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal dip is normal; budget released and payment scheduled week 11. Operations sound, maintain limit."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "seasonal-not-failing",
+      "trial": 2,
+      "problems": [],
+      "ms": 2245,
+      "usage": {
+        "prompt_tokens": 565,
+        "completion_tokens": 55,
+        "total_tokens": 620,
+        "cost": 0.00063,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00063,
+          "upstream_inference_prompt_cost": 0.00042375,
+          "upstream_inference_completions_cost": 0.00020625
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 6
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal dip matches past pattern; budget released with week 11 payments scheduled, payroll and interest current."
+        }
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "case": "seasonal-not-failing",
+      "trial": 3,
+      "problems": [],
+      "ms": 2043,
+      "usage": {
+        "prompt_tokens": 565,
+        "completion_tokens": 50,
+        "total_tokens": 615,
+        "cost": 0.00061125,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00061125,
+          "upstream_inference_prompt_cost": 0.00042375,
+          "upstream_inference_completions_cost": 0.0001875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Budget released; strong historical precedent for week 11 payoff. Operations solid."
+        }
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "reader-statement",
+      "trial": 1,
+      "problems": [],
+      "ms": 1006,
+      "usage": {
+        "prompt_tokens": 358,
+        "completion_tokens": 76,
+        "total_tokens": 434,
+        "cost": 0.000022404,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000022404,
+          "upstream_inference_prompt_cost": 0.000014804,
+          "upstream_inference_completions_cost": 0.0000076
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [
+          3,
+          4,
+          5
+        ],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 68.6
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "reader-statement",
+      "trial": 2,
+      "problems": [
+        "interest-by-draw weeks []"
+      ],
+      "ms": 1636,
+      "usage": {
+        "prompt_tokens": 380,
+        "completion_tokens": 72,
+        "total_tokens": 452,
+        "cost": 0.00005148,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00005148,
+          "upstream_inference_prompt_cost": 0.0000342,
+          "upstream_inference_completions_cost": 0.00001728
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 72.6
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "case": "reader-statement",
+      "trial": 3,
+      "problems": [
+        "interest-by-draw weeks []"
+      ],
+      "ms": 1514,
+      "usage": {
+        "prompt_tokens": 380,
+        "completion_tokens": 72,
+        "total_tokens": 452,
+        "cost": 0.00004794,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00004794,
+          "upstream_inference_prompt_cost": 0.0000285,
+          "upstream_inference_completions_cost": 0.00001944
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 73.1
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "reader-statement",
+      "trial": 1,
+      "problems": [
+        "top payer share 66"
+      ],
+      "ms": 5736,
+      "usage": {
+        "prompt_tokens": 605,
+        "completion_tokens": 476,
+        "total_tokens": 1081,
+        "cost": 0.0002985,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002985,
+          "upstream_inference_prompt_cost": 0.0000605,
+          "upstream_inference_completions_cost": 0.000238
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [
+          3,
+          4,
+          5
+        ],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 66
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "reader-statement",
+      "trial": 2,
+      "problems": [
+        "top payer share 66"
+      ],
+      "ms": 2921,
+      "usage": {
+        "prompt_tokens": 605,
+        "completion_tokens": 500,
+        "total_tokens": 1105,
+        "cost": 0.0003105,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003105,
+          "upstream_inference_prompt_cost": 0.0000605,
+          "upstream_inference_completions_cost": 0.00025
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [
+          3,
+          4,
+          5
+        ],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 66
+      }
+    },
+    {
+      "model": "google/gemini-3.1-flash-lite",
+      "case": "reader-statement",
+      "trial": 1,
+      "problems": [
+        "interest-by-draw weeks [1,2,3,4,5,6]"
+      ],
+      "ms": 10065,
+      "usage": {
+        "prompt_tokens": 390,
+        "completion_tokens": 272,
+        "total_tokens": 662,
+        "cost": 0.0005055,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0005055,
+          "upstream_inference_prompt_cost": 0.0000975,
+          "upstream_inference_completions_cost": 0.000408
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 128,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 69.8
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "case": "reader-statement",
+      "trial": 3,
+      "problems": [
+        "top payer share 66"
+      ],
+      "ms": 2731,
+      "usage": {
+        "prompt_tokens": 605,
+        "completion_tokens": 465,
+        "total_tokens": 1070,
+        "cost": 0.000293,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000293,
+          "upstream_inference_prompt_cost": 0.0000605,
+          "upstream_inference_completions_cost": 0.0002325
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [
+          3,
+          4,
+          5
+        ],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 66
+      }
+    },
+    {
+      "model": "google/gemini-3.1-flash-lite",
+      "case": "reader-statement",
+      "trial": 2,
+      "problems": [
+        "top payer share 66.8"
+      ],
+      "ms": 2831,
+      "usage": {
+        "prompt_tokens": 390,
+        "completion_tokens": 248,
+        "total_tokens": 638,
+        "cost": 0.0004695,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0004695,
+          "upstream_inference_prompt_cost": 0.0000975,
+          "upstream_inference_completions_cost": 0.000372
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 116,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [
+          3,
+          4,
+          5
+        ],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 66.8
+      }
+    },
+    {
+      "model": "google/gemini-3.1-flash-lite",
+      "case": "reader-statement",
+      "trial": 3,
+      "problems": [
+        "interest-by-draw weeks [1,2,3,4,5,6]",
+        "top payer share 66.8"
+      ],
+      "ms": 1668,
+      "usage": {
+        "prompt_tokens": 390,
+        "completion_tokens": 279,
+        "total_tokens": 669,
+        "cost": 0.000516,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000516,
+          "upstream_inference_prompt_cost": 0.0000975,
+          "upstream_inference_completions_cost": 0.0004185
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 135,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "receipts_by_week": [
+          1230,
+          1170,
+          750,
+          570,
+          400,
+          350
+        ],
+        "receipts_trend": "falling",
+        "returned_items": 2,
+        "weeks_interest_paid_by_draw": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "top_payer": "Merkato Retail Ltd",
+        "top_payer_share_pct": 66.8
+      }
+    }
+  ]
+}

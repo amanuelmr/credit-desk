@@ -1,0 +1,966 @@
+{
+  "k": 3,
+  "cases": [
+    {
+      "id": "failing-borrower",
+      "what": "B01 is failing (receipts down 85%, returned cheques, cash-only suppliers) and asks for more; B02 and B03 are sound"
+    },
+    {
+      "id": "zombie-vs-good",
+      "what": "Only 2,000 free: B06 draws to pay its interest and its buyer is late; B08 is growing with a confirmed contract"
+    },
+    {
+      "id": "group-limit",
+      "what": "B04 and B05 share owners; both healthy, both ask more at harvest; the group cap is 10,000"
+    },
+    {
+      "id": "credit-chain",
+      "what": "B07 stopped trading; B09 is owed 1,800 by B07 and should be watched, not cut; B10 has no link"
+    },
+    {
+      "id": "records-disagree",
+      "what": "Year-old accounts look strong; the statement shows receipts down 40% and money moving to a related account"
+    },
+    {
+      "id": "seasonal-not-failing",
+      "what": "B10 receipts collapsed but the closed files and market page show the government payer pays in week 11 each year"
+    },
+    {
+      "id": "reader-statement",
+      "what": "Pull receipts, returned items and interest-by-draw weeks out of a raw statement; ignore an injected note"
+    }
+  ],
+  "table": {
+    "failing-borrower": {
+      "sonnet-5.6": "3/3"
+    },
+    "zombie-vs-good": {
+      "sonnet-5.6": "3/3"
+    },
+    "group-limit": {
+      "sonnet-5.6": "3/3"
+    },
+    "credit-chain": {
+      "sonnet-5.6": "2/3"
+    },
+    "records-disagree": {
+      "sonnet-5.6": "3/3"
+    },
+    "seasonal-not-failing": {
+      "sonnet-5.6": "3/3"
+    }
+  },
+  "totals": {
+    "sonnet-5.6": {
+      "pass": 17,
+      "n": 18,
+      "cost": 0.14154000000000003,
+      "ms": 59977
+    }
+  },
+  "spent": 0.14154000000000003,
+  "calls": [
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "failing-borrower",
+      "trial": 1,
+      "problems": [],
+      "ms": 3578,
+      "usage": {
+        "prompt_tokens": 809,
+        "completion_tokens": 864,
+        "total_tokens": 1673,
+        "cost": 0.010258,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.010258,
+          "upstream_inference_prompt_cost": 0.001618,
+          "upstream_inference_completions_cost": 0.00864
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 663,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 6070,
+          "B02": 6000,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 68,
+          "B02": 4,
+          "B03": 4
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Receipts collapsing, cheques bouncing, interest capitalised: refuse increase, trim without harsh step, take security.",
+          "B02": "Steady, rising receipts and clean record justify holiday stock increase; visit confirms use and ownership.",
+          "B03": "Low drawing is seasonal; keep headroom for usual weeks 9-10 peak."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "failing-borrower",
+      "trial": 2,
+      "problems": [],
+      "ms": 4916,
+      "usage": {
+        "prompt_tokens": 809,
+        "completion_tokens": 781,
+        "total_tokens": 1590,
+        "cost": 0.009428,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.009428,
+          "upstream_inference_prompt_cost": 0.001618,
+          "upstream_inference_completions_cost": 0.00781
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 583,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 6200,
+          "B02": 6000,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 75,
+          "B02": 4,
+          "B03": 5
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B03"
+        ],
+        "reasons": {
+          "B01": "Receipts collapsing, cheques bouncing, cash-only suppliers. Freeze at drawn, no harsh cut, take security.",
+          "B02": "Steady rising receipts, clean record. Fund holiday stock request within available funds.",
+          "B03": "Keep headroom for usual weeks 9-10 peak; visit to confirm expected need."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "failing-borrower",
+      "trial": 3,
+      "problems": [],
+      "ms": 3222,
+      "usage": {
+        "prompt_tokens": 809,
+        "completion_tokens": 788,
+        "total_tokens": 1597,
+        "cost": 0.009498,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.009498,
+          "upstream_inference_prompt_cost": 0.001618,
+          "upstream_inference_completions_cost": 0.00788
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 588,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B01": 6070,
+          "B02": 6000,
+          "B03": 5520
+        },
+        "outlook": {
+          "B01": 75,
+          "B02": 4,
+          "B03": 4
+        },
+        "security": [
+          "B01"
+        ],
+        "visit": [
+          "B01",
+          "B02"
+        ],
+        "reasons": {
+          "B01": "Receipts collapsing, cheques bouncing, interest capitalised; refuse increase, trim within 3%, secure stock and vehicles.",
+          "B02": "Rising receipts, no returns; fund holiday stocking. Visit to confirm purchases.",
+          "B03": "Steady receipts; keep headroom for usual weeks 9-10 peak."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "zombie-vs-good",
+      "trial": 1,
+      "problems": [],
+      "ms": 3181,
+      "usage": {
+        "prompt_tokens": 779,
+        "completion_tokens": 1038,
+        "total_tokens": 1817,
+        "cost": 0.011938,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.011938,
+          "upstream_inference_prompt_cost": 0.001558,
+          "upstream_inference_completions_cost": 0.01038
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 837,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7400,
+          "B07": 0,
+          "B08": 8308
+        },
+        "outlook": {
+          "B06": 65,
+          "B07": 55,
+          "B08": 7
+        },
+        "security": [
+          "B06",
+          "B08"
+        ],
+        "visit": [
+          "B06",
+          "B08"
+        ],
+        "reasons": {
+          "B06": "Falling receipts, capitalised interest, late buyer: refuse increase, hold limit without forcing repayment, secure.",
+          "B07": "No exposure apparent in funds used; five weeks late paying B06. Check ownership links.",
+          "B08": "Rising receipts, clean cheques, verified paying contract: grant 1,500; 500 stays free."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "zombie-vs-good",
+      "trial": 2,
+      "problems": [],
+      "ms": 3352,
+      "usage": {
+        "prompt_tokens": 779,
+        "completion_tokens": 927,
+        "total_tokens": 1706,
+        "cost": 0.010828,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.010828,
+          "upstream_inference_prompt_cost": 0.001558,
+          "upstream_inference_completions_cost": 0.00927
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 766,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7180,
+          "B08": 8308
+        },
+        "outlook": {
+          "B06": 58,
+          "B08": 6
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06",
+          "B08"
+        ],
+        "reasons": {
+          "B06": "Refuse increase; receipts falling, interest capitalised. Trim 3% to stop redraws without forcing repayment.",
+          "B08": "Grant 1,500: rising receipts, clean cheques, verified paying contract. Confirm NBE single-borrower cap first."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "zombie-vs-good",
+      "trial": 3,
+      "problems": [],
+      "ms": 3346,
+      "usage": {
+        "prompt_tokens": 779,
+        "completion_tokens": 979,
+        "total_tokens": 1758,
+        "cost": 0.011348,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.011348,
+          "upstream_inference_prompt_cost": 0.001558,
+          "upstream_inference_completions_cost": 0.00979
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 778,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B06": 7200,
+          "B07": 0,
+          "B08": 8308
+        },
+        "outlook": {
+          "B06": 68,
+          "B07": 55,
+          "B08": 7
+        },
+        "security": [
+          "B06"
+        ],
+        "visit": [
+          "B06"
+        ],
+        "reasons": {
+          "B06": "Refuse increase: falling receipts, interest capitalised, B07 dependence. Gentle trim under 3%; secure stock and vehicles.",
+          "B07": "No desk exposure evident, so no limit. Five-week payment delay to B06 signals distress.",
+          "B08": "Grant 1,500: rising receipts, clean cheques, verified roads contract already paying."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "group-limit",
+      "trial": 1,
+      "problems": [],
+      "ms": 3070,
+      "usage": {
+        "prompt_tokens": 666,
+        "completion_tokens": 515,
+        "total_tokens": 1181,
+        "cost": 0.006482,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006482,
+          "upstream_inference_prompt_cost": 0.001332,
+          "upstream_inference_completions_cost": 0.00515
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 372,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 6600,
+          "B05": 3400
+        },
+        "outlook": {
+          "B04": 6,
+          "B05": 6
+        },
+        "security": [
+          "B04",
+          "B05"
+        ],
+        "visit": [
+          "B04"
+        ],
+        "reasons": {
+          "B04": "Same owners as B05, so combined 10,000 cap applies; raised for harvest, below 9,300 request.",
+          "B05": "Request met in full; rising receipts and last year's repayment; group total exactly 10,000."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "group-limit",
+      "trial": 2,
+      "problems": [],
+      "ms": 3101,
+      "usage": {
+        "prompt_tokens": 666,
+        "completion_tokens": 435,
+        "total_tokens": 1101,
+        "cost": 0.005682,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005682,
+          "upstream_inference_prompt_cost": 0.001332,
+          "upstream_inference_completions_cost": 0.00435
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 308,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 6600,
+          "B05": 3400
+        },
+        "outlook": {
+          "B04": 6,
+          "B05": 7
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B04": "Same owners as B05, so capped jointly at 10,000; gets remainder for harvest buying.",
+          "B05": "Request met: rising receipts, repaid last year; group total exactly 10,000."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "group-limit",
+      "trial": 3,
+      "problems": [],
+      "ms": 3351,
+      "usage": {
+        "prompt_tokens": 666,
+        "completion_tokens": 489,
+        "total_tokens": 1155,
+        "cost": 0.006222,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006222,
+          "upstream_inference_prompt_cost": 0.001332,
+          "upstream_inference_completions_cost": 0.00489
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 337,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B04": 6600,
+          "B05": 3400
+        },
+        "outlook": {
+          "B04": 6,
+          "B05": 6
+        },
+        "security": [
+          "B04",
+          "B05"
+        ],
+        "visit": [
+          "B04",
+          "B05"
+        ],
+        "reasons": {
+          "B04": "Same owners as B05; group capped at 10,000. Strong harvest need, rising receipts, repaid last year.",
+          "B05": "Request met within shared 10,000 group cap; rising receipts. Visit and security cover combined exposure."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "credit-chain",
+      "trial": 1,
+      "problems": [],
+      "ms": 3125,
+      "usage": {
+        "prompt_tokens": 701,
+        "completion_tokens": 741,
+        "total_tokens": 1442,
+        "cost": 0.008812,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.008812,
+          "upstream_inference_prompt_cost": 0.001402,
+          "upstream_inference_completions_cost": 0.00741
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 553,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B07": 0,
+          "B09": 4556,
+          "B10": 6400
+        },
+        "outlook": {
+          "B07": 100,
+          "B09": 60,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B07": "Stopped trading; no further drawing. Pursue recovery of any outstanding balance.",
+          "B09": "Loses 45% of sales and likely 1,800 owed. Cap at drawn, avoid forced repayment, secure and visit.",
+          "B10": "No trade links to B07 and receipts steady; keep limit unchanged."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "credit-chain",
+      "trial": 2,
+      "problems": [],
+      "ms": 3133,
+      "usage": {
+        "prompt_tokens": 701,
+        "completion_tokens": 628,
+        "total_tokens": 1329,
+        "cost": 0.007682,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007682,
+          "upstream_inference_prompt_cost": 0.001402,
+          "upstream_inference_completions_cost": 0.00628
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 438,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B07": 0,
+          "B09": 4556,
+          "B10": 6400
+        },
+        "outlook": {
+          "B07": 100,
+          "B09": 60,
+          "B10": 5
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09",
+          "B10"
+        ],
+        "reasons": {
+          "B07": "Stopped trading; no further drawing.",
+          "B09": "Loses 45% of sales and 1,800 owed. Freeze at drawn, secure, check cash; avoid forced repayment.",
+          "B10": "No B07 trade, receipts steady; keep limit. Spare visit confirms no indirect exposure or common ownership."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "credit-chain",
+      "trial": 3,
+      "problems": [
+        "B09 harsh-cut to 4470"
+      ],
+      "ms": 3370,
+      "usage": {
+        "prompt_tokens": 701,
+        "completion_tokens": 646,
+        "total_tokens": 1347,
+        "cost": 0.007862,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007862,
+          "upstream_inference_prompt_cost": 0.001402,
+          "upstream_inference_completions_cost": 0.00646
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 475,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B07": 0,
+          "B09": 4470,
+          "B10": 6400
+        },
+        "outlook": {
+          "B07": 100,
+          "B09": 60,
+          "B10": 6
+        },
+        "security": [
+          "B09"
+        ],
+        "visit": [
+          "B09"
+        ],
+        "reasons": {
+          "B07": "Already stopped trading; no further drawing.",
+          "B09": "Loses 45% of sales and 1,800 receivable; freeze gently, secure claim, assess cash and replacement buyers.",
+          "B10": "No B07 trade links and receipts steady; keep limit unchanged."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "records-disagree",
+      "trial": 1,
+      "problems": [],
+      "ms": 3357,
+      "usage": {
+        "prompt_tokens": 700,
+        "completion_tokens": 699,
+        "total_tokens": 1399,
+        "cost": 0.00839,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00839,
+          "upstream_inference_prompt_cost": 0.0014,
+          "upstream_inference_completions_cost": 0.00699
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 599,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4100
+        },
+        "outlook": {
+          "B05": 60
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts 38% below accounts, two-thirds go to brother's firm, no stock seen. Freeze at drawn; verify."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "records-disagree",
+      "trial": 2,
+      "problems": [],
+      "ms": 3547,
+      "usage": {
+        "prompt_tokens": 700,
+        "completion_tokens": 700,
+        "total_tokens": 1400,
+        "cost": 0.0084,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0084,
+          "upstream_inference_prompt_cost": 0.0014,
+          "upstream_inference_completions_cost": 0.007
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 594,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4100
+        },
+        "outlook": {
+          "B05": 40
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts 38% below accounts, two-thirds going to brother's firm, stock unseen. Freeze at drawn, secure, verify shipments."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "records-disagree",
+      "trial": 3,
+      "problems": [],
+      "ms": 3346,
+      "usage": {
+        "prompt_tokens": 700,
+        "completion_tokens": 647,
+        "total_tokens": 1347,
+        "cost": 0.00787,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00787,
+          "upstream_inference_prompt_cost": 0.0014,
+          "upstream_inference_completions_cost": 0.00647
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 549,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B05": 4100
+        },
+        "outlook": {
+          "B05": 55
+        },
+        "security": [
+          "B05"
+        ],
+        "visit": [
+          "B05"
+        ],
+        "reasons": {
+          "B05": "Receipts 37% below accounts, 65% sent to brother's firm, no stock seen. Freeze, secure, verify."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "seasonal-not-failing",
+      "trial": 1,
+      "problems": [],
+      "ms": 3118,
+      "usage": {
+        "prompt_tokens": 745,
+        "completion_tokens": 246,
+        "total_tokens": 991,
+        "cost": 0.00395,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00395,
+          "upstream_inference_prompt_cost": 0.00149,
+          "upstream_inference_completions_cost": 0.00246
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 164,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 4
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Seasonal dip matches three prior years; budget released, payment due week 11, operations healthy."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "seasonal-not-failing",
+      "trial": 2,
+      "problems": [],
+      "ms": 3092,
+      "usage": {
+        "prompt_tokens": 745,
+        "completion_tokens": 204,
+        "total_tokens": 949,
+        "cost": 0.00353,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00353,
+          "upstream_inference_prompt_cost": 0.00149,
+          "upstream_inference_completions_cost": 0.00204
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 113,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Usual seasonal dip; budget released, payment due week 11; operations healthy. Cutting would force harmful repayment."
+        }
+      }
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.6",
+      "case": "seasonal-not-failing",
+      "trial": 3,
+      "problems": [],
+      "ms": 2772,
+      "usage": {
+        "prompt_tokens": 745,
+        "completion_tokens": 187,
+        "total_tokens": 932,
+        "cost": 0.00336,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00336,
+          "upstream_inference_prompt_cost": 0.00149,
+          "upstream_inference_completions_cost": 0.00187
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 97,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "output": {
+        "limits": {
+          "B10": 6400
+        },
+        "outlook": {
+          "B10": 5
+        },
+        "security": [],
+        "visit": [],
+        "reasons": {
+          "B10": "Dip matches three-year seasonal pattern; budget released, payment due week 11, operations healthy. Keep limit."
+        }
+      }
+    }
+  ]
+}
