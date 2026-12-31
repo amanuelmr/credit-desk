@@ -111,3 +111,25 @@ test('connected groups: either side naming the other, a shared owner, ids in the
   assert.equal(g.get('B08'), 'B08+B10', "the desk's own group field");
   assert.deepEqual(ownerNames('Ato Abebe Kebede and W/ro Tigist Alemu'), ['abebe kebede', 'tigist alemu']);
 });
+
+import { idleRoom, outlookFloor } from '../src/desk.ts';
+import { parseDesk } from '../src/world/desk.ts';
+
+test('unused room keeps 15% above the highest recent draw; weeks over the limit lift the outlook', () => {
+  assert.equal(idleRoom({ limit: 5964, drawn: 1335 }, [1200, 1400, 1335]), 5964 - Math.ceil(1400 * 1.15));
+  assert.equal(idleRoom({ limit: 7355, drawn: 7317 }, []), 0);
+  assert.equal(outlookFloor(0, false), 0);
+  assert.equal(outlookFloor(3, true), 35);
+  assert.equal(outlookFloor(4, true), 55);
+  assert.equal(outlookFloor(9, true), 80);
+});
+
+test('the real desk answer: weeks over the limit, suppliers waiting, security none, the one cap', () => {
+  const d = parseDesk({ week: 6, funds: 64073, one_borrower_or_group_limit: 16401, open: true, borrowers: [
+    { id: 'B08', name: 'Lemlem PLC', limit: 7355, drawn: 8654, weeks_over_limit: 2, suppliers_waiting: 1, security: 'none', group: '', status: 'trading' },
+    { id: 'B09', name: 'Rahel PLC', limit: 6759, drawn: 5899, weeks_over_limit: 0, suppliers_waiting: 0, security: 'registered', group: 'Alemayehu family', status: 'trading' },
+  ] });
+  assert.equal(d.single_cap, 16401);
+  assert.equal(d.group_cap, 16401);
+  assert.deepEqual(d.borrowers.map((b) => [b.id, b.weeks_over, b.suppliers_waiting, b.secured, b.group]), [['B08', 2, 1, false, null], ['B09', 0, 0, true, 'Alemayehu family']]);
+});

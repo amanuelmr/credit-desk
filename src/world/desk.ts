@@ -11,7 +11,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 type ToolInfo = { name: string; description?: string; inputSchema?: any };
-export type DeskBorrower = { id: string; name: string; limit: number; drawn: number; group: string | null; secured: boolean; stopped: boolean; raw: any };
+export type DeskBorrower = { id: string; name: string; limit: number; drawn: number; group: string | null; secured: boolean; stopped: boolean; weeks_over: number; suppliers_waiting: number; raw: any };
 export type DeskState = { week: number | null; funds: number | null; in_use: number | null; single_cap: number | null; group_cap: number | null; quarter_over: boolean; borrowers: DeskBorrower[]; raw: any };
 export type CallResult = { ok: boolean; data?: any; error?: any; status?: string };
 /** security is "none" until registered; true, "registered", "held" and the like mean it is in place. */
@@ -67,6 +67,8 @@ export function parseDesk(d: any): DeskState {
       group: (pick(x, 'group', 'group_id', 'connected_group', 'owners_group') ?? null) as string | null,
       secured: isSecured(pick(x, 'secured', 'security', 'security_registered', 'has_security')),
       stopped: /stop|fail|closed|default|insolv|ceased/.test(status) || pick(x, 'stopped', 'stopped_trading') === true,
+      weeks_over: n(pick(x, 'weeks_over_limit', 'weeks_over')) ?? 0,
+      suppliers_waiting: n(pick(x, 'suppliers_waiting')) ?? 0,
       raw: x,
     };
   }).filter((b) => b.id);

@@ -345,12 +345,18 @@ export class CreditDesk {
       harshAllowed: harsh, visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
     });
     g.notes.unshift(...visitNotes);
+    for (const b of active) {
+      const floor = outlookFloor(b.weeks_over, b.drawn > b.limit && g.final.limits[b.id] < b.drawn);
+      if (floor > (g.final.outlook[b.id] ?? 0)) { g.notes.push({ borrower: b.id, rule: 'outlook_floor', proposed: g.final.outlook[b.id], final: floor, why: `over its limit ${b.weeks_over} week(s) with no limit to cover it` }); g.final.outlook[b.id] = floor; }
+    }
     if (!desk.funds) g.notes.push({ borrower: '*', rule: 'funds', proposed: null, final: funds, why: 'desk showed no funds figure: raises limited to exposure in use' });
     this.tracer.guardrails(g.notes);
 
     // write to the world
     const applied: any[] = [];
-    for (const b of active) {
+    // Cuts first, then holds, then raises: a raise is refused while the desk is over its funds.
+    const order = [...active].sort((x, y) => (g.final.limits[x.id] - x.limit) - (g.final.limits[y.id] - y.limit));
+    for (const b of order) {
       // The brief: the desk sets a limit for each borrower every week, an unchanged one included.
       const next = g.final.limits[b.id];
       const reason = clip(decision.reasons[b.id] ?? fallback ?? (next === b.limit ? 'held at the current limit' : 'desk decision'), 240);
@@ -481,6 +487,10 @@ export class CreditDesk {
       const grp = groups.get(b.id) ?? null;
       lines.push('');
       lines.push(`${b.id} ${b.name || p?.business || ''}${b.stopped ? ' — STOPPED TRADING' : ''}. Limit ${b.limit}, drawn ${b.drawn}${b.secured ? ', secured' : ''}${grp ? `, group ${grp}` : ''}.`);
+      if (!b.stopped && b.drawn > b.limit) lines.push(`  OVER ITS LIMIT by ${b.drawn - b.limit}${b.weeks_over ? ` for ${b.weeks_over} week(s)` : ''}: at five weeks over its cheques are returned and it stops trading.${b.suppliers_waiting ? ` ${b.suppliers_waiting} supplier(s) waiting to be paid.` : ''}`);
+      else if (!b.stopped && b.suppliers_waiting) lines.push(`  ${b.suppliers_waiting} supplier(s) waiting to be paid.`);
+      const idle = idleRoom(b, nb.drawn_hist ?? []);
+      if (!b.stopped && idle > 0) lines.push(`  unused room: ${idle} could be released without a harsh step (keeps 15% above its highest recent draw).`);
       if (p) lines.push(`  file: ${p.business}; owners ${p.owners}; payers ${p.payers}${p.season ? `; season ${p.season}` : ''}; sells to ${p.sells_to.join(',') || '-'}; buys from ${p.buys_from.join(',') || '-'}; ${p.file_says}${p.flags.length ? `; file flags: ${p.flags.join('; ')}` : ''}`);
       if (f) lines.push(`  statement (weeks ${f.weeks[0] ?? '?'}-${f.weeks.at(-1) ?? '?'}): receipts ${f.receipts.join(', ')}; change ${f.receipts_change_pct ?? '?'}%; returned items ${f.returned_items_total} (${f.returned_items_last3} in last 3 wks); interest-by-draw weeks ${f.interest_by_draw_weeks.join(',') || 'none'}; limit used ${f.use_pct}%${f.drawn_change_4w !== null ? `; drawn ${f.drawn_change_4w >= 0 ? '+' : ''}${f.drawn_change_4w} over 4 wks` : ''}.`);
       if (f?.signals.length) lines.push(`  failing signals: ${f.signals.join('; ')}`);
@@ -566,4 +576,16 @@ export function connectedGroups(bs: { id: string; group?: string | null; hint?: 
   const out = new Map<string, string | null>();
   for (const b of bs) { const m = members.get(find(b.id))!; out.set(b.id, m.length > 1 ? [...m].sort().join('+') : null); }
   return out;
+}
+
+/** Limit room a borrower has not come near in recent weeks: the limit less 115% of its highest recent draw. */
+export function idleRoom(b: { limit: number; drawn: number }, drawnHist: number[]): number {
+  const peak = Math.max(b.drawn, ...drawnHist.slice(-4));
+  return Math.max(0, Math.floor(b.limit - Math.ceil(peak * 1.15)));
+}
+
+/** Weeks over the limit put a floor under the outlook: at five weeks over, the borrower stops trading. */
+export function outlookFloor(weeksOver: number, over: boolean): number {
+  if (!over) return 0;
+  return [15, 25, 35, 55, 80][Math.min(4, Math.max(0, weeksOver - 1))] ?? 15;
 }
