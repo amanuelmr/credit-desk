@@ -230,8 +230,8 @@ export class CreditDesk {
     const job = this.queue.then(() => this.onTick(id, input.virtual_now ?? null, input.payload ?? {}));
     this.queue = job.catch(() => {});
     const finished = job.then(
-      (r) => { const a = { event_id: input.event_id, status: 'handled', summary: String(r?.summary ?? 'week worked').slice(0, 400) }; this.store.setEventAnswer(id, a); this.store.markEvent(id, 'done', r); return a; },
-      (e) => { this.store.markEvent(id, 'failed', { error: (e as Error).message }); this.log('tick.failed', { error: (e as Error).message }); const a = { event_id: input.event_id, status: 'handled', summary: `week not worked: ${(e as Error).message.slice(0, 200)}` }; this.store.setEventAnswer(id, a); return a; });
+      (r) => { const a = { event_id: input.event_id, status: 'handled', ack: true, summary: String(r?.summary ?? 'week worked').slice(0, 2000), usage: { cost_usd: Number(r?.cost_usd ?? 0).toFixed(6) } }; this.store.setEventAnswer(id, a); this.store.markEvent(id, 'done', r); return a; },
+      (e) => { this.store.markEvent(id, 'failed', { error: (e as Error).message }); this.log('tick.failed', { error: (e as Error).message }); const a = { event_id: input.event_id, status: 'handled', ack: true, summary: `week not worked: ${(e as Error).message.slice(0, 200)}`, usage: { cost_usd: '0.000000' } }; this.store.setEventAnswer(id, a); return a; });
     this.inflight.set(id, finished);
     void finished.finally(() => this.inflight.delete(id));
     let timer: NodeJS.Timeout | undefined;
@@ -411,7 +411,7 @@ export class CreditDesk {
     writeFileSync(join(this.runDir(), `week-${String(week).padStart(2, '0')}.json`), JSON.stringify(record, null, 2));
     const summary = `week ${week}: ${applied.filter((a) => a.kind === 'limit' && a.changed).length} limits changed, ${applied.filter((a) => a.kind === 'limit' && a.ok).length} set, ${g.notes.length} guard notes, visits ${visitIds.join(',') || 'none'}${due.length ? `, outlook filed for week ${due.join(',')}` : ''}${fallback ? ` (${fallback})` : ''}`;
     this.log('week.done', { week, summary });
-    return { summary };
+    return { summary, cost_usd: cost.total_usd };
   }
 
   private async fileOutlook(week: number, outlook: Record<string, number>) {
