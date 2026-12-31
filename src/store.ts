@@ -54,6 +54,11 @@ export function openStore(path: string) {
       db.prepare('UPDATE events SET status = ?, payload = CASE WHEN ? IS NULL THEN payload ELSE json_set(COALESCE(payload, \'{}\'), \'$._result\', json(?)) END WHERE event_id = ?')
         .run(status, detail === undefined ? null : 1, j(detail), id);
     },
+    /** This run's ticks that never finished, or found the desk not ready: worked again after a restart. */
+    unfinishedTicks(runPrefix: string): { event_id: string; vnow: string | null; payload: any }[] {
+      return (db.prepare("SELECT event_id, vnow, payload FROM events WHERE kind = 'tick' AND event_id LIKE ? AND (status = 'accepted' OR json_extract(payload, '$._result.summary') = 'desk not ready') ORDER BY at").all(`${runPrefix}::%`) as any[])
+        .map((r) => ({ event_id: r.event_id, vnow: r.vnow, payload: p(r.payload) }));
+    },
     eventCount(): number {
       return Number((db.prepare('SELECT COUNT(*) n FROM events').get() as any).n);
     },

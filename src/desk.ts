@@ -149,6 +149,14 @@ export class CreditDesk {
     if (!this.store.get('session')) return;
     this.connectWorld();
     if (!this.store.get('memo')) this.onboarding = this.openAndOnboard().catch((e) => this.log('onboard.failed', { error: (e as Error).message }));
+    if (this.killed()) return;
+    for (const t of this.store.unfinishedTicks(this.run())) {
+      const { _result, ...payload } = t.payload ?? {};
+      this.log('tick.resumed', { event_id: t.event_id });
+      const job = this.queue.then(() => this.onTick(t.event_id, t.vnow, payload));
+      this.queue = job.catch(() => {});
+      void job.then((r) => this.store.markEvent(t.event_id, 'done', r), (e) => { this.store.markEvent(t.event_id, 'failed', { error: (e as Error).message }); this.log('tick.failed', { error: (e as Error).message }); });
+    }
   }
 
   private async act(key: string, kind: string, borrower: string | null, week: number, tool: string, args: Record<string, unknown>) {

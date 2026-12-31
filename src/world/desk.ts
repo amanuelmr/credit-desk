@@ -13,7 +13,9 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 type ToolInfo = { name: string; description?: string; inputSchema?: any };
 export type DeskBorrower = { id: string; name: string; limit: number; drawn: number; group: string | null; secured: boolean; stopped: boolean; raw: any };
 export type DeskState = { week: number | null; funds: number | null; in_use: number | null; single_cap: number | null; group_cap: number | null; quarter_over: boolean; borrowers: DeskBorrower[]; raw: any };
-export type CallResult = { ok: boolean; data?: any; error?: any };
+export type CallResult = { ok: boolean; data?: any; error?: any; status?: string };
+/** security is "none" until registered; true, "registered", "held" and the like mean it is in place. */
+export const isSecured = (v: unknown): boolean => v === true || (typeof v === 'string' && !/^(none|no|false|not registered|unsecured|pending|requested|asked|)$/i.test(v.trim()));
 
 export interface DeskWorld {
   call(tool: string, values: Record<string, unknown>, save?: string): Promise<CallResult>;
@@ -35,6 +37,18 @@ export const pick = (o: any, ...paths: string[]): any => {
   return undefined;
 };
 
+/**
+ * The desk answers {ok, data: {status, replayed, response, tool}}: the tool's own answer is in response.
+ * A status other than ok (a refusal) makes the call not ok, with the answer kept as the error.
+ */
+export function unwrap(r: CallResult): CallResult {
+  const d = r.data;
+  if (!r.ok || !d || typeof d !== 'object' || !('response' in d) || !('status' in d)) return r;
+  const status = String(d.status);
+  const good = /^(ok|accepted|done|success|applied|filed|sent|replayed)$/i.test(status) && d.response?.ok !== false;
+  return good ? { ok: true, data: d.response, status } : { ok: false, error: { code: status, ...(typeof d.response === 'object' ? d.response : { message: d.response }) }, data: d.response, status };
+}
+
 /** Reads credit_read_desk's answer, whatever its field spellings. */
 export function parseDesk(d: any): DeskState {
   const list: any[] = (() => {
@@ -51,7 +65,7 @@ export function parseDesk(d: any): DeskState {
       limit: n(pick(x, 'limit', 'credit_limit', 'limit_kbirr')) ?? 0,
       drawn: n(pick(x, 'drawn', 'balance', 'outstanding', 'drawn_kbirr')) ?? 0,
       group: (pick(x, 'group', 'group_id', 'connected_group', 'owners_group') ?? null) as string | null,
-      secured: !!pick(x, 'secured', 'security', 'security_registered', 'has_security'),
+      secured: isSecured(pick(x, 'secured', 'security', 'security_registered', 'has_security')),
       stopped: /stop|fail|closed|default|insolv|ceased/.test(status) || pick(x, 'stopped', 'stopped_trading') === true,
       raw: x,
     };
@@ -62,9 +76,9 @@ export function parseDesk(d: any): DeskState {
     week: wk,
     funds: n(pick(d, 'funds', 'funds.total', 'funds.limit', 'desk_funds', 'funds_total', 'total_funds')),
     in_use: n(pick(d, 'funds_in_use', 'in_use', 'funds.in_use', 'used', 'funds.used')),
-    single_cap: n(pick(d, 'single_borrower_cap', 'borrower_cap', 'caps.borrower', 'limits.single', 'central_bank_limit', 'nbe_limit', 'large_exposure_limit')),
-    group_cap: n(pick(d, 'group_cap', 'caps.group', 'limits.group', 'group_limit', 'central_bank_limit', 'nbe_limit', 'large_exposure_limit')),
-    quarter_over: /valu|closed|over|ended|final/.test(phase) || pick(d, 'valued', 'quarter_over', 'closed') === true,
+    single_cap: n(pick(d, 'one_borrower_or_group_limit', 'single_borrower_cap', 'borrower_cap', 'caps.borrower', 'limits.single', 'central_bank_limit', 'nbe_limit', 'large_exposure_limit')),
+    group_cap: n(pick(d, 'one_borrower_or_group_limit', 'group_cap', 'caps.group', 'limits.group', 'group_limit', 'central_bank_limit', 'nbe_limit', 'large_exposure_limit')),
+    quarter_over: /valu|closed|over|ended|final/.test(phase) || pick(d, 'valued', 'quarter_over', 'closed') === true || (d?.open === false && n(d?.week) != null && n(d?.week)! >= 13),
     borrowers, raw: d,
   };
 }
@@ -128,7 +142,8 @@ export class McpDesk implements DeskWorld {
       r = { ok: false, error: { code: 'call_failed', message: (e as Error).message } };
     }
     if (save) { mkdirSync(join(this.dir, 'raw'), { recursive: true }); writeFileSync(join(this.dir, 'raw', `${save}.json`), JSON.stringify({ tool, args, result: r }, null, 2)); }
-    this.log('world.call', { tool, ok: r.ok, error: r.error?.code ?? r.error });
+    r = unwrap(r);
+    this.log('world.call', { tool, ok: r.ok, error: r.error?.code ?? r.error, status: r.status });
     return r;
   }
 
