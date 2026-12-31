@@ -13,7 +13,12 @@
     "probe": "node --env-file=.env scripts/model-probe.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3"
+    "@langfuse/client": "6.3.0",
+    "@langfuse/otel": "6.3.0",
+    "@langfuse/tracing": "6.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/sdk-trace-node": "2.12.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

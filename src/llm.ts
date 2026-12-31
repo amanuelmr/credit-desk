@@ -12,11 +12,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Store } from './store.ts';
+import { offTracer, type Tracer } from './trace.ts';
 
 export type RouteName = 'reader' | 'decider';
 export type LlmResult = { json: any; model: string; tokens_in: number; tokens_out: number; cost_usd: number; replayed: boolean; ms: number };
 export type Fake = (route: RouteName, system: string, user: string) => any;
 export class SpendCapReached extends Error {}
+/** One model call as the week record counts it (replayed calls cost nothing). */
+export type CallCost = { route: RouteName; step: string; model: string; tokens_in: number; tokens_out: number; cost_usd: number; replayed: boolean };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const list = (s?: string) => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -35,6 +38,10 @@ function parseJson(text: string): any {
 
 export class Llm {
   private store: Store;
+  /** Langfuse tracing (off by default): each model call becomes a generation with tokens and cost. */
+  tracer: Tracer = offTracer;
+  /** Every call this process made, in order; the desk takes each week's slice for its cost lines. */
+  readonly calls: CallCost[] = [];
   private o: { capUsd: number; spendFile: string; fake?: Fake | null; env?: NodeJS.ProcessEnv };
   constructor(store: Store, o: { capUsd: number; spendFile: string; fake?: Fake | null; env?: NodeJS.ProcessEnv }) {
     this.store = store;
@@ -59,6 +66,14 @@ export class Llm {
   }
 
   async json(q: { route: RouteName; system: string; user: string; maxTokens: number; stepKey: string; timeoutMs?: number }): Promise<LlmResult> {
+    const r = await this.tracer.generation(`${q.route}:${q.stepKey}`, { system: q.system, user: q.user },
+      async () => { const x = await this.call(q); return { ...x, output: x.json }; });
+    this.calls.push({ route: q.route, step: q.stepKey, model: r.model, tokens_in: r.tokens_in, tokens_out: r.tokens_out, cost_usd: r.cost_usd, replayed: r.replayed });
+    const { output: _o, ...out } = r;
+    return out;
+  }
+
+  private async call(q: { route: RouteName; system: string; user: string; maxTokens: number; stepKey: string; timeoutMs?: number }): Promise<LlmResult> {
     const key = createHash('sha256').update(`${q.route}\n${q.stepKey}\n${q.system}\n${q.user}`).digest('hex').slice(0, 32);
     const saved = this.store.journal(key);
     if (saved) return { ...saved, replayed: true, cost_usd: 0, ms: 0 };

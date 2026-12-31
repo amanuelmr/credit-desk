@@ -15,11 +15,12 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStore, type Store } from './store.ts';
-import { Llm, SpendCapReached, type Fake } from './llm.ts';
+import { Llm, SpendCapReached, type CallCost, type Fake } from './llm.ts';
 import { factCard, failingSignals, normalise, type FactCard } from './facts.ts';
 import { guard, type BorrowerState, type GuardNote } from './guard.ts';
 import { McpDesk, pick, type DeskState, type DeskWorld } from './world/desk.ts';
 import * as A from './agents.ts';
+import { offTracer, type Tracer } from './trace.ts';
 
 export type DeskOptions = {
   dataDir: string;
@@ -32,6 +33,10 @@ export type DeskOptions = {
   quiet?: boolean;
   /** Waits between desk reads while the books are not ready (ms). */
   retryMs?: number;
+  /** Langfuse tracing; off when not given. */
+  tracer?: Tracer;
+  /** practice or final: the tag and environment on every trace. */
+  kind?: string;
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -46,11 +51,20 @@ export class CreditDesk {
   private queue: Promise<unknown> = Promise.resolve();
   private onboarding: Promise<void> | null = null;
   private busy = 0;
+  readonly tracer: Tracer;
 
   constructor(o: DeskOptions) {
     this.o = o;
     this.store = openStore(join(o.dataDir, 'desk.sqlite'));
     this.llm = new Llm(this.store, { capUsd: o.capUsd, spendFile: join(o.dataDir, 'spend.json'), fake: o.fake ?? null });
+    this.tracer = o.tracer ?? offTracer;
+    this.llm.tracer = this.tracer;
+  }
+
+  /** Runs one desk step as its own trace in the run's session (a plain call when tracing is off). */
+  private async traced<T>(name: string, fn: () => Promise<T>): Promise<T> {
+    const r = await this.tracer.step(name, { run: this.run(), version: this.o.version ?? '0.1.0', kind: this.o.kind ?? 'practice' }, fn);
+    return r.value;
   }
 
   log(e: string, d?: any) {
@@ -110,7 +124,14 @@ export class CreditDesk {
     const s = this.store.get<any>('session');
     if (!s?.world) return;
     const make = this.o.makeWorld ?? ((w, dir, log) => new McpDesk(w.mcp_url, w.operator_token, dir, log));
-    this.world = make(s.world, this.runDir(), (e, d) => this.log(e, d));
+    const w = make(s.world, this.runDir(), (e, d) => this.log(e, d));
+    const t = this.tracer;
+    // Every credit_* call becomes a tool observation under the step being worked.
+    this.world = t.on ? {
+      call: (tool, values, save) => t.tool(tool, values, () => w.call(tool, values, save)),
+      readDesk: async (save) => (await t.tool('credit_read_desk', {}, async () => { const d = await w.readDesk(save); return { ok: !!d, data: d }; })).data ?? null,
+      schemaOf: (tool) => w.schemaOf(tool),
+    } : w;
   }
 
   /** After a restart: reconnect and finish onboarding if the run is still open. */
@@ -129,6 +150,10 @@ export class CreditDesk {
   }
 
   private async openAndOnboard(): Promise<void> {
+    return this.traced('onboarding', () => this.openAndOnboardUntraced());
+  }
+
+  private async openAndOnboardUntraced(): Promise<void> {
     await this.act(`${this.run()}:open`, 'open', null, 0, 'credit_open_desk', {});
     // The books are ready a few virtual minutes later.
     let desk: DeskState | null = null;
@@ -202,13 +227,13 @@ export class CreditDesk {
       const desk = await this.readDeskReady(`desk-tick-${safe(eventId).slice(-24)}`);
       if (!desk) return { summary: 'desk not ready' };
       const hint = JSON.stringify(payload ?? {}).toLowerCase();
-      if (desk.quarter_over || (desk.week ?? 0) > 13 || /valu|quarter.?(over|end|closed)/.test(hint)) return await this.outcome(desk, vnow);
+      if (desk.quarter_over || (desk.week ?? 0) > 13 || /valu|quarter.?(over|end|closed)/.test(hint)) return await this.traced('valuation', () => this.outcome(desk, vnow));
       if (!this.store.get('memo')) await this.onboard(desk);
       const week = desk.week ?? Number(pick(payload, 'week', 'desk_week')) ?? 0;
       if (!week) return { summary: 'no week on the desk' };
       if (!this.store.claimWeek(week)) return { summary: `week ${week} already worked` };
       try {
-        return await this.weekCycle(week, desk, vnow);
+        return await this.traced(`week-${String(week).padStart(2, '0')}`, () => this.weekCycle(week, desk, vnow));
       } catch (e) {
         this.store.releaseWeek(week); // a later tick of the same week tries again
         throw e;
@@ -221,6 +246,7 @@ export class CreditDesk {
   // ------------------------------------------------------------------ the week
   private async weekCycle(week: number, desk: DeskState, vnow: string | null): Promise<any> {
     const run = this.run();
+    const callsFrom = this.llm.calls.length;
     const memo = this.store.get<A.Memo>('memo') ?? { single_cap: null, group_cap: null, harsh_rule: '', security: '', outlook_weeks: [2, 6, 10], lessons: [], market: [], other_rules: [] };
     const active = desk.borrowers.filter((b) => !b.stopped);
     const ids = desk.borrowers.map((b) => b.id);
@@ -280,6 +306,7 @@ export class CreditDesk {
     });
     g.notes.unshift(...visitNotes);
     if (!desk.funds) g.notes.push({ borrower: '*', rule: 'funds', proposed: null, final: funds, why: 'desk showed no funds figure: raises limited to exposure in use' });
+    this.tracer.guardrails(g.notes);
 
     // write to the world
     const applied: any[] = [];
@@ -316,8 +343,16 @@ export class CreditDesk {
       });
     }
 
+    const cost = weekCost(this.llm.calls.slice(callsFrom));
+    this.tracer.score('check_refused', g.notes.length ? 1 : 0, 'BOOLEAN', g.notes.map((n) => `${n.rule} ${n.borrower}`).join('; ').slice(0, 200));
+    this.tracer.score('guard_corrections', g.notes.length, 'NUMERIC');
+    this.tracer.score('week_cost_usd', cost.total_usd, 'NUMERIC');
+    const traceId = this.tracer.currentTraceId();
     const record = {
       week, vnow, run_id: run,
+      trace: { id: traceId, url: await this.tracer.url(traceId) },
+      cost,
+      checks: checkResults(desk.borrowers.map((b) => b.id), g.notes),
       desk: { funds: desk.funds, in_use: desk.in_use, single_cap: desk.single_cap ?? memo.single_cap, group_cap: desk.group_cap ?? memo.group_cap },
       facts, market: marketNotes, triage, visits, harsh_allowed: [...harsh],
       decision: { model: decision.model, fallback, limits: decision.limits, security: decision.security, outlook: decision.outlook, reasons: decision.reasons, evidence: decision.evidence, reverse_if: decision.reverse_if },
@@ -428,7 +463,10 @@ export class CreditDesk {
       const xs = desk.borrowers.map((b) => { const p = (f.outlook?.[b.id] ?? 50) / 100; const y = b.stopped ? 1 : 0; return (p - y) ** 2; });
       brier[w] = +(xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(4);
     }
-    const out = { vnow, stopped, borrowers: desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, stopped: b.stopped, outlooks: Object.fromEntries(Object.entries(filed).map(([w, f]) => [w, f.outlook?.[b.id]])) })), brier, raw: desk.raw, spend_usd: +this.llm.totalSpend().toFixed(4) };
+    for (const [w, b] of Object.entries(brier)) this.tracer.score(`brier_week_${w}`, b, 'NUMERIC', 'outlooks filed for this week against who stopped trading (lower is better)');
+    this.tracer.score('stopped_trading', stopped.length, 'NUMERIC', stopped.join(', '));
+    const traceId = this.tracer.currentTraceId();
+    const out = { vnow, stopped, trace: { id: traceId, url: await this.tracer.url(traceId) }, borrowers: desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, stopped: b.stopped, outlooks: Object.fromEntries(Object.entries(filed).map(([w, f]) => [w, f.outlook?.[b.id]])) })), brier, raw: desk.raw, spend_usd: +this.llm.totalSpend().toFixed(4) };
     this.store.set('outcome', out);
     mkdirSync(this.runDir(), { recursive: true });
     writeFileSync(join(this.runDir(), 'outcome.json'), JSON.stringify(out, null, 2));
@@ -438,3 +476,22 @@ export class CreditDesk {
 }
 
 export type { GuardNote };
+
+// ------------------------------------------------------------------ record helpers
+/** Each week's model cost, split by route, from the calls the week made (replayed calls cost nothing). */
+export function weekCost(calls: CallCost[]) {
+  const by = (r: string) => calls.filter((c) => c.route === r);
+  const sum = (xs: CallCost[], k: 'cost_usd' | 'tokens_in' | 'tokens_out') => xs.reduce((s, c) => s + (c[k] || 0), 0);
+  const part = (xs: CallCost[]) => ({ calls: xs.length, replayed: xs.filter((c) => c.replayed).length, tokens_in: sum(xs, 'tokens_in'), tokens_out: sum(xs, 'tokens_out'), usd: +sum(xs, 'cost_usd').toFixed(6) });
+  return { total_usd: +sum(calls, 'cost_usd').toFixed(6), reader: part(by('reader')), decider: part(by('decider')) };
+}
+
+/** For every borrower: "passed" or the rules the code checks applied to its proposal this week. */
+export function checkResults(ids: string[], notes: GuardNote[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const mine = notes.filter((n) => n.borrower === id || n.borrower === '*' || String(n.borrower).split(',').includes(id));
+    out[id] = mine.length ? `corrected: ${[...new Set(mine.map((n) => n.rule))].join(', ')}` : 'passed';
+  }
+  return out;
+}
