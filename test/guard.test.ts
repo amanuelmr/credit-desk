@@ -9,7 +9,7 @@ const base: BorrowerState[] = [
   { id: 'B10', limit: 6400, drawn: 5900 },
 ];
 const rules = (over: Partial<Rules> = {}): Rules => ({
-  funds: 30000, singleCap: null, groupCap: null, harshAllowed: new Set(), visitsLeft: 2, risk: {}, priorOutlook: {}, ...over,
+  funds: 30000, singleCap: 1_000_000, groupCap: 1_000_000, harshAllowed: new Set(), visitsLeft: 2, risk: {}, priorOutlook: {}, ...over,
 });
 const keep = Object.fromEntries(base.map((b) => [b.id, b.limit]));
 
@@ -72,4 +72,42 @@ test('a stopped borrower gets no raise; visits, security and outlooks are bounde
   assert.equal(final.outlook.B04, 1);
   assert.equal(final.outlook.B05, 30);
   assert.equal(final.outlook.B10, 10);
+});
+
+test('an unknown one-borrower cap blocks every raise above current exposure, but never forces a cut', () => {
+  const { final, notes } = guard(base, { limits: { ...keep, B01: 7000, B10: 6000 }, security: [], visits: [], outlook: {} }, rules({ singleCap: null }));
+  assert.equal(final.limits.B01, 6256);
+  assert.equal(final.limits.B10, 6000, 'a lower limit above drawn is still allowed');
+  assert.ok(notes.some((n) => n.rule === 'cap_unknown' && n.borrower === 'B01'));
+});
+
+test('an unknown group cap stops a connected group growing', () => {
+  const { final, notes } = guard(base, { limits: { ...keep, B04: 5800, B05: 2950 }, security: [], visits: [], outlook: {} }, rules({ groupCap: null }));
+  assert.equal(final.limits.B04 + final.limits.B05, 4800 + 2950);
+  assert.ok(notes.some((n) => n.rule === 'cap_unknown'));
+});
+
+import { connectedGroups, ownerNames } from '../src/desk.ts';
+
+test('connected groups: either side naming the other, a shared owner, ids in the owners text; never "none"', () => {
+  const g = connectedGroups([
+    { id: 'B01', hint: 'none', owners: 'Sole proprietor' },
+    { id: 'B02', hint: null, owners: 'Ato Abebe Kebede and W/ro Tigist Alemu' },
+    { id: 'B03', hint: 'unknown', owners: 'sole proprietor' },
+    { id: 'B04', hint: 'B05', owners: 'Kebede Family PLC' },
+    { id: 'B05', hint: null, owners: 'Kebede family plc' },
+    { id: 'B06', hint: null, owners: 'Tigist Alemu, Dawit Haile' },
+    { id: 'B07', hint: null, owners: 'same owners as B09' },
+    { id: 'B08', group: 'G7', hint: null, owners: '' },
+    { id: 'B09', group: null, hint: null, owners: 'Hana Girma' },
+    { id: 'B10', group: 'G7', hint: null, owners: '' },
+  ]);
+  assert.equal(g.get('B01'), null, '"none" and "sole proprietor" join nobody');
+  assert.equal(g.get('B03'), null);
+  assert.equal(g.get('B04'), 'B04+B05');
+  assert.equal(g.get('B05'), 'B04+B05', 'one side naming the other is enough');
+  assert.equal(g.get('B02'), 'B02+B06', 'a shared full owner name joins');
+  assert.equal(g.get('B07'), 'B07+B09');
+  assert.equal(g.get('B08'), 'B08+B10', "the desk's own group field");
+  assert.deepEqual(ownerNames('Ato Abebe Kebede and W/ro Tigist Alemu'), ['abebe kebede', 'tigist alemu']);
 });

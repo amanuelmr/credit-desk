@@ -88,6 +88,14 @@ export function guard(state: BorrowerState[], prop: Proposal, rules: Rules): { f
         if (left > 0) notes.push({ borrower: b.id, rule: 'single_cap', proposed: limits[b.id], final: limits[b.id], why: `already ${left} over the cap before this week; not forced down by a harsh step` });
       }
     }
+  } else {
+    // Cap unknown (not on the desk, not read from the handbook): fail safe. No raise may lift a borrower's
+    // exposure above what it is now, so the desk cannot pass the central bank's limit without knowing it.
+    for (const b of state) {
+      const now = exposure(b.limit, b.drawn);
+      const ex = exposure(limits[b.id], b.drawn);
+      if (ex > now) trim([b], ex - now, 'cap_unknown', 'one-borrower cap (NBE SBB/87) unknown: no raise above current exposure', () => 0);
+    }
   }
 
   // 6. connected group
@@ -101,6 +109,16 @@ export function guard(state: BorrowerState[], prop: Proposal, rules: Rules): { f
         const left = trim(members, ex - rules.groupCap, 'group_cap', `group ${g} cap ${rules.groupCap} (NBE SBB/87)`, (a, b) => raiseOf(b) - raiseOf(a));
         if (left > 0) notes.push({ borrower: members.map((m) => m.id).join('+'), rule: 'group_cap', proposed: ex, final: ex - (ex - rules.groupCap - left), why: `group already ${left} over its cap; not forced down by a harsh step` });
       }
+    }
+  } else {
+    // Group cap unknown: a connected group's exposure may not grow (same fail-safe as above).
+    const groups = new Map<string, BorrowerState[]>();
+    for (const b of state) if (b.group) groups.set(b.group, [...(groups.get(b.group) ?? []), b]);
+    for (const [g, members] of groups) {
+      if (members.length < 2) continue;
+      const now = members.reduce((s, b) => s + exposure(b.limit, b.drawn), 0);
+      const ex = members.reduce((s, b) => s + exposure(limits[b.id], b.drawn), 0);
+      if (ex > now) trim(members, ex - now, 'cap_unknown', `group ${g} cap (NBE SBB/87) unknown: group exposure may not grow`, (a, b) => raiseOf(b) - raiseOf(a));
     }
   }
 

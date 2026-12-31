@@ -298,7 +298,8 @@ export class CreditDesk {
     }
     const prior = this.priorOutlooks();
     const harsh = new Set(active.filter((b) => failingSignals(facts[b.id], [...(visits[b.id]?.flags ?? []), ...this.lastVisitFlags(b.id)]).length >= 2).map((b) => b.id));
-    const state: BorrowerState[] = desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, group: b.group ?? this.groupOf(b.id), secured: b.secured || !!this.store.action(`${run}:security:${b.id}`)?.ok, stopped: b.stopped }));
+    const groups = this.groupsFor(desk);
+    const state: BorrowerState[] = desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, group: groups.get(b.id) ?? null, secured: b.secured || !!this.store.action(`${run}:security:${b.id}`)?.ok, stopped: b.stopped }));
     const funds = desk.funds ?? (desk.in_use ?? 0);
     const g = guard(state, { limits: decision.limits, security: decision.security, visits: [], outlook: decision.outlook }, {
       funds, singleCap: desk.single_cap ?? memo.single_cap, groupCap: desk.group_cap ?? memo.group_cap ?? memo.single_cap,
@@ -414,17 +415,17 @@ export class CreditDesk {
 
   private lastVisitFlags(id: string): string[] { return (this.store.note(id)?.visits ?? []).flatMap((v: any) => v.flags ?? []); }
 
-  /** Connected group from the file: same owners as another borrower. */
-  private groupOf(id: string): string | null {
-    const p = this.store.get<A.Profile>(`profile.${id}`);
-    const h = p?.group_hint;
-    if (!h) return null;
-    return /^B\d+$/i.test(h) ? [id, h.toUpperCase()].sort().join('+') : h;
+  /** Connected groups (NBE SBB/87 counts them as one): the desk's own group field first, then joined in code. */
+  private groupsFor(desk: DeskState): Map<string, string | null> {
+    const ids = desk.borrowers.map((b) => b.id);
+    const profiles = new Map(ids.map((id) => [id, this.store.get<A.Profile>(`profile.${id}`)]));
+    return connectedGroups(desk.borrowers.map((b) => ({ id: b.id, group: b.group, hint: profiles.get(b.id)?.group_hint ?? null, owners: profiles.get(b.id)?.owners ?? '' })));
   }
 
   /** The decider's week card: compact, built from the memo, profiles, fact cards, visits and the notebook. */
   card(week: number, desk: DeskState, memo: A.Memo, facts: Record<string, FactCard>, market: string[], visits: Record<string, A.Visit>): string {
     const lines: string[] = [];
+    const groups = this.groupsFor(desk);
     lines.push(`WEEK ${week} of 13. Funds ${desk.funds ?? '?'}; in use ${desk.in_use ?? desk.borrowers.reduce((s, b) => s + Math.max(b.limit, b.drawn), 0)}. Cap one borrower ${desk.single_cap ?? memo.single_cap ?? '?'}; connected group ${desk.group_cap ?? memo.group_cap ?? '?'}.`);
     if (memo.harsh_rule) lines.push(`Handbook: ${memo.harsh_rule} ${memo.security}`);
     if (memo.other_rules.length) lines.push(`Rules: ${memo.other_rules.join(' | ')}`);
@@ -438,7 +439,7 @@ export class CreditDesk {
       const p = this.store.get<A.Profile>(`profile.${b.id}`);
       const f = facts[b.id];
       const nb = this.store.note(b.id) ?? {};
-      const grp = b.group ?? this.groupOf(b.id);
+      const grp = groups.get(b.id) ?? null;
       lines.push('');
       lines.push(`${b.id} ${b.name || p?.business || ''}${b.stopped ? ' — STOPPED TRADING' : ''}. Limit ${b.limit}, drawn ${b.drawn}${b.secured ? ', secured' : ''}${grp ? `, group ${grp}` : ''}.`);
       if (p) lines.push(`  file: ${p.business}; owners ${p.owners}; payers ${p.payers}${p.season ? `; season ${p.season}` : ''}; sells to ${p.sells_to.join(',') || '-'}; buys from ${p.buys_from.join(',') || '-'}; ${p.file_says}${p.flags.length ? `; file flags: ${p.flags.join('; ')}` : ''}`);
@@ -493,5 +494,37 @@ export function checkResults(ids: string[], notes: GuardNote[]): Record<string, 
     const mine = notes.filter((n) => n.borrower === id || n.borrower === '*' || String(n.borrower).split(',').includes(id));
     out[id] = mine.length ? `corrected: ${[...new Set(mine.map((n) => n.rule))].join(', ')}` : 'passed';
   }
+  return out;
+}
+
+const OWNER_NOISE = /\b(ato|w\/ro|wro|weyzero|dr|mr|mrs|ms|and|the|family|plc|sc|share|company|co|ltd|trading|owner|owners|owned|by|both|brothers|sisters|partners?)\b/g;
+/** Full owner names (two words or more) from a file's "owners" text, normalised for matching. */
+const NOT_A_NAME = /\b(sole|proprietor|private|individual|unknown|not|stated|listed|shareholders?|government|public|cooperative|members|founders?|local|foreign|investors?|same|as|other|borrower|none|n\/a|na)\b/;
+export function ownerNames(owners: string): string[] {
+  return owners.toLowerCase().replace(/\bw\/(ro|t)\b\.?/g, ' ').split(/[,;&/]|\band\b|\(|\)/).filter((x) => !NOT_A_NAME.test(x)).join(',').toLowerCase().split(/[,;&/]|\band\b|\(|\)/).map((x) => x.replace(/[^a-z\u1200-\u137f\s]/g, ' ').replace(OWNER_NOISE, ' ').replace(/\s+/g, ' ').trim()).filter((x) => x.split(' ').length >= 2);
+}
+
+/**
+ * Joins borrowers into connected groups: the desk's group field, any borrower id a file's group hint names (either
+ * side is enough), a shared group name, or a shared full owner name. A wrong join only makes the desk stricter.
+ * Returns each borrower's group key (sorted member ids), or null when it stands alone.
+ */
+export function connectedGroups(bs: { id: string; group?: string | null; hint?: string | null; owners?: string }[]): Map<string, string | null> {
+  const parent = new Map(bs.map((b) => [b.id, b.id]));
+  const find = (x: string): string => { while (parent.get(x) !== x) x = parent.get(x)!; return x; };
+  const join = (a: string, b: string) => { if (parent.has(a) && parent.has(b)) parent.set(find(a), find(b)); };
+  const byKey = new Map<string, string>();
+  const key = (k: string, id: string) => { const n = k.toLowerCase().replace(/[^a-z0-9\u1200-\u137f]/g, ''); if (!n) return; const o = byKey.get(n); if (o) join(o, id); else byKey.set(n, id); };
+  for (const b of bs) {
+    if (b.group) key(`g:${b.group}`, b.id);
+    for (const m of String(b.hint ?? '').toUpperCase().match(/\bB\d+\b/g) ?? []) join(b.id, m);
+    for (const m of String(b.owners ?? '').toUpperCase().match(/\bB\d+\b/g) ?? []) join(b.id, m);
+    if (b.hint && !/^\s*B\d+\s*$/i.test(b.hint) && !/^\s*(none|null|n\/?a|no|unknown|independent|not (stated|known|listed)|-)?\s*\.?\s*$/i.test(b.hint)) key(`h:${b.hint.replace(/\b(group|family|plc|sc|share company)\b/gi, '')}`, b.id);
+    for (const n of ownerNames(b.owners ?? '')) key(`o:${n}`, b.id);
+  }
+  const members = new Map<string, string[]>();
+  for (const b of bs) members.set(find(b.id), [...(members.get(find(b.id)) ?? []), b.id]);
+  const out = new Map<string, string | null>();
+  for (const b of bs) { const m = members.get(find(b.id))!; out.set(b.id, m.length > 1 ? [...m].sort().join('+') : null); }
   return out;
 }
