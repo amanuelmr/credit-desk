@@ -127,7 +127,19 @@ export class McpDesk implements DeskWorld {
 
   schemaOf(tool: string): any { return this.tools.find((t) => t.name === tool)?.inputSchema; }
 
+  /** A dropped connection is retried twice; reads and limit or outlook writes (setting a value twice is harmless) also on a failed call. */
   async call(tool: string, values: Record<string, unknown>, save?: string): Promise<CallResult> {
+    const safeToRepeat = /^credit_(read_|set_limit|file_outlook|open_desk)/.test(tool);
+    let r = await this.callOnce(tool, values, save);
+    for (let i = 0; i < 2 && !r.ok && (r.error?.code === 'connect_failed' || (safeToRepeat && r.error?.code === 'call_failed')); i++) {
+      await new Promise((z) => setTimeout(z, 1500 * (i + 1)));
+      this.log('world.retry', { tool, try: i + 2 });
+      r = await this.callOnce(tool, values, save);
+    }
+    return r;
+  }
+
+  private async callOnce(tool: string, values: Record<string, unknown>, save?: string): Promise<CallResult> {
     let c: Client;
     try { c = await this.connect(); } catch (e) { this.client = null; return { ok: false, error: { code: 'connect_failed', message: (e as Error).message } }; }
     const args = fitArgs(this.schemaOf(tool), values);

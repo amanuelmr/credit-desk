@@ -197,7 +197,8 @@ export class CreditDesk {
     for (const b of desk.borrowers) {
       if (this.store.get(`profile.${b.id}`)) continue;
       const f = await this.world!.call('credit_read_file', { borrower: b.id }, `file-${b.id}-w0`);
-      const prof = await A.profile(this.llm, run, b.id, f.ok ? f.data : f.error, ids.filter((x) => x !== b.id));
+      if (!f.ok) { this.log('onboard.file_unread', { borrower: b.id, error: f.error?.code }); continue; }   // read again next week
+      const prof = await A.profile(this.llm, run, b.id, f.data, ids.filter((x) => x !== b.id));
       this.store.set(`profile.${b.id}`, prof);
     }
     this.log('onboard.done', { borrowers: ids.length, spend_usd: +this.llm.totalSpend().toFixed(4) });
@@ -246,7 +247,7 @@ export class CreditDesk {
       if (!desk) return { summary: 'desk not ready' };
       const hint = JSON.stringify(payload ?? {}).toLowerCase();
       if (desk.quarter_over || (desk.week ?? 0) > 13 || /valu|quarter.?(over|end|closed)/.test(hint)) return await this.traced('valuation', () => this.outcome(desk, vnow));
-      if (!this.store.get('memo')) await this.onboard(desk);
+      if (!this.store.get('memo') || desk.borrowers.some((b) => !this.store.get(`profile.${b.id}`))) await this.onboard(desk);
       const week = desk.week ?? Number(pick(payload, 'week', 'desk_week')) ?? 0;
       if (!week) return { summary: 'no week on the desk' };
       if (!this.store.claimWeek(week)) return { summary: `week ${week} already worked` };
