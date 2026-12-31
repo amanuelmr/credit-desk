@@ -51,6 +51,12 @@ Each week's full record (fact cards, visits, proposal, guard notes, writes) is a
 
 Across quarters, only `lessons.json` carries over. Its `carry` list holds what held on more than one quarter and is shown to the decider. Its `held_once` list is kept apart and is not shown. RESULTS.md traces each entry to the runs before and after it.
 
+## How a run is observed
+
+Every run goes to Langfuse (`trace.ts`, on OpenTelemetry) as it happens. The run id is the session. Onboarding, each week and the valuation are one trace each, so a week is flushed when it ends and a killed process loses at most the week it was working. Under a week sit a tool observation per `credit_*` call, a generation per model call with its model, tokens and the cost OpenRouter reports, and a guardrail observation per correction the guard made, scored `check_refused`. Each week also carries `check_refused`, `guard_corrections` and `week_cost_usd`; the valuation carries `brier_week_N` and `stopped_trading`. Every trace has the version that played, and `practice` or `final` as tag and environment. Graded runs are never sampled. Keys and tokens are masked before anything leaves, and big desk answers are cut in the trace (the full answer stays in `raw/`).
+
+The week record keeps its trace id and link, its cost by route, and a check result per borrower, so each decision row in `runs/` points to its trace and to the raw desk answers it rests on. Langfuse keeps data 30 days on the free plan; `runs/` keeps the record for good. With the Langfuse keys unset the desk plays the same and only logs that tracing is off.
+
 ## What the agent may not do alone
 
 Code decides these, whatever the model proposes. Each correction is recorded as a guard note with the borrower, the rule, the proposed and final figures, and why.

@@ -23,6 +23,8 @@ pnpm start              # connects out to the Sim Hours relay and waits for runs
 | `DECIDER_MODEL` | `google/gemini-3.8-flash` |
 | `LLM_SPEND_CAP_USD` | hard cap on model spend across all runs (2.8) |
 | `SIMHOURS_RELAY_KEY` | the relay key of the endpoint registered under My agents → Endpoints |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Langfuse project key pair (service account, Developer) and region, `https://cloud.langfuse.com`. Tracing is off unless all three are set |
+| `RUN_KIND` | `practice` (default) or `final`: the tag and environment on every trace |
 
 The endpoint is registered with relay transport on the operator contract, operator@1.0.0, so the agent needs no public address: it connects out to `https://simhours.10academy.org/api/mcp/relay` and answers describe, start_session, deliver, status and stop from there.
 
