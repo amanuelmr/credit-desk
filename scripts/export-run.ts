@@ -1,7 +1,7 @@
-// Copies one run from data/runs/<run> into the repository's runs/<name>/: README.md (the report) and
-// the week files it was built from. Run:
+// Copies one run from data/runs/<run> into the repository's runs/<name>/: README.md (the report), the
+// week files it was built from and the desk's raw answers (raw/). Run:
 // node scripts/export-run.ts <run-id> <name> <practice|final> [link] [score]
-import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runMarkdown } from '../src/report.ts';
 
@@ -14,5 +14,7 @@ const src = join(process.env.DATA_DIR ?? 'data', 'runs', runId.replace(/[^\w.-]/
 const dst = join('runs', name);
 mkdirSync(dst, { recursive: true });
 for (const f of readdirSync(src)) if (/^(session|outcome|world-tools|week-\d+)\.json$/.test(f)) copyFileSync(join(src, f), join(dst, f));
+// The desk's raw answers, so each decision row's "Raw records" can be opened beside the week file.
+if (existsSync(join(src, 'raw'))) cpSync(join(src, 'raw'), join(dst, 'raw'), { recursive: true });
 writeFileSync(join(dst, 'README.md'), runMarkdown(src, { title: name, kind, link, score }));
 console.log(`wrote ${dst}/README.md`);

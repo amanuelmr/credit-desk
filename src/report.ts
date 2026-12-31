@@ -26,7 +26,13 @@ export function runMarkdown(runDir: string, meta: RunMeta): string {
   L.push(`- Version that played: ${session.version ?? 'unknown'}`);
   L.push(`- Models: ${(session.models ?? []).join(', ') || 'unknown'}`);
   L.push(`- Score: ${meta.score ?? 'not recorded'}`);
-  L.push(`- Model spend: $${outcome?.spend_usd ?? weeks.at(-1)?.spend_usd ?? 0}`);
+  L.push(`- Model spend (all runs so far, at the end of this one): $${outcome?.spend_usd ?? weeks.at(-1)?.spend_usd ?? 0}`);
+  const runCost = weeks.reduce((s, w) => s + (w.cost?.total_usd ?? 0), 0);
+  L.push(`- This run's model cost: $${+runCost.toFixed(4)} (reader $${+weeks.reduce((s, w) => s + (w.cost?.reader?.usd ?? 0), 0).toFixed(4)}, decider $${+weeks.reduce((s, w) => s + (w.cost?.decider?.usd ?? 0), 0).toFixed(4)})`);
+  if (outcome?.trace?.url) L.push(`- Valuation trace: ${outcome.trace.url}`);
+  const fired: Record<string, number> = {};
+  for (const w of weeks) for (const g of w.guard ?? []) fired[g.rule] = (fired[g.rule] ?? 0) + 1;
+  L.push(`- Code checks that corrected the model: ${Object.entries(fired).map(([r, k]) => `${r} ${k}`).join(', ') || 'none'}`);
   if (meta.notes) L.push('', meta.notes);
 
   if (outcome) {
@@ -43,17 +49,19 @@ export function runMarkdown(runDir: string, meta: RunMeta): string {
   for (const w of weeks) {
     L.push('', `## Week ${w.week}`, '');
     L.push(`Funds ${n(w.desk?.funds)}, single cap ${n(w.desk?.single_cap)}, group cap ${n(w.desk?.group_cap)}. Decider ${w.decision?.model ?? 'none'}${w.decision?.fallback ? ` (fallback: ${w.decision.fallback})` : ''}.`);
+    if (w.cost) L.push('', `Cost $${w.cost.total_usd}: reader ${w.cost.reader.calls} calls, ${w.cost.reader.tokens_in}+${w.cost.reader.tokens_out} tokens, $${w.cost.reader.usd}; decider ${w.cost.decider.calls} calls, ${w.cost.decider.tokens_in}+${w.cost.decider.tokens_out} tokens, $${w.cost.decider.usd}.`);
+    L.push('', `Trace: ${w.trace?.url ?? (w.trace?.id ? `id ${w.trace.id}` : 'tracing was off')}. Week record: week-${String(w.week).padStart(2, '0')}.json; desk answers: raw/*-w${w.week}.json`);
     const visits = Object.entries(w.visits ?? {});
     if (visits.length) {
       L.push('', 'Officer visits:');
       for (const [id, v] of visits as [string, any][]) L.push(`- ${id}: ${cell(v.seen ?? JSON.stringify(v))}${v.flags?.length ? ` (flags: ${v.flags.join(', ')})` : ''}`);
     }
     if (w.market?.length) L.push('', `Market: ${cell(w.market.join('; '))}`);
-    L.push('', '| Borrower | Limit before | Drawn | Proposed | Final | Outlook | Signals | Reason | Evidence | Would reverse if |');
-    L.push('|---|---|---|---|---|---|---|---|---|---|');
+    L.push('', '| Borrower | Limit before | Drawn | Proposed | Final | Check | Outlook | Signals | Reason | Evidence | Would reverse if | Raw records |');
+    L.push('|---|---|---|---|---|---|---|---|---|---|---|---|');
     for (const [id, b] of Object.entries(w.before ?? {}) as [string, any][]) {
       const f = w.facts?.[id];
-      L.push(`| ${id} | ${n(b.limit)} | ${n(b.drawn)} | ${n(w.decision?.limits?.[id])} | ${n(w.final?.limits?.[id])} | ${n(w.final?.outlook?.[id])} | ${cell((f?.signals ?? []).join('; '))} | ${cell(w.decision?.reasons?.[id])} | ${cell([].concat(w.decision?.evidence?.[id] ?? []).join('; '))} | ${cell(w.decision?.reverse_if?.[id])} |`);
+      L.push(`| ${id} | ${n(b.limit)} | ${n(b.drawn)} | ${n(w.decision?.limits?.[id])} | ${n(w.final?.limits?.[id])} | ${cell(w.checks?.[id] ?? '')} | ${n(w.final?.outlook?.[id])} | ${cell((f?.signals ?? []).join('; '))} | ${cell(w.decision?.reasons?.[id])} | ${cell([].concat(w.decision?.evidence?.[id] ?? []).join('; '))} | ${cell(w.decision?.reverse_if?.[id])} | statement-${id}-w${w.week}${w.visits?.[id] ? `, visit-${id}-w${w.week}` : ''} |`);
     }
     if (w.guard?.length) {
       L.push('', 'Checks outside the model:');
