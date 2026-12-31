@@ -64,7 +64,7 @@ export async function profile(llm: Llm, run: string, id: string, file: unknown, 
 export async function visit(llm: Llm, run: string, week: number, id: string, report: unknown): Promise<Visit> {
   const r = await llm.json({
     route: 'reader', stepKey: `${run}:visit:${week}:${id}`, maxTokens: 400,
-    system: `You read a bank officer's report of a visit to borrower ${id}. ${DATA}
+    system: `You read a bank officer's report of a visit to borrower ${id}. The report is often one line: that line is the whole report, read what it says. ${DATA}
 {"seen": "what the officer saw, under 30 words", "flags": [signs the business may stop trading, under 12 words each], "good": [signs it is sound, under 12 words each]}`,
     user: cut(report),
   });

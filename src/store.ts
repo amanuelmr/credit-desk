@@ -50,6 +50,10 @@ export function openStore(path: string) {
         .run(e.event_id, e.kind, e.vnow ?? null, j(e.payload), j(answer), 'accepted', now());
       return r.changes === 1;
     },
+    /** Replaces an event's answer (the tick was worked inside its delivery: the final answer is kept for a repeat). */
+    setEventAnswer(id: string, answer: any) {
+      db.prepare('UPDATE events SET answer = ? WHERE event_id = ?').run(j(answer), id);
+    },
     markEvent(id: string, status: string, detail?: any) {
       db.prepare('UPDATE events SET status = ?, payload = CASE WHEN ? IS NULL THEN payload ELSE json_set(COALESCE(payload, \'{}\'), \'$._result\', json(?)) END WHERE event_id = ?')
         .run(status, detail === undefined ? null : 1, j(detail), id);

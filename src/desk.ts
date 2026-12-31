@@ -24,6 +24,8 @@ import { offTracer, type Tracer } from './trace.ts';
 
 export type DeskOptions = {
   dataDir: string;
+  /** How long a tick's delivery waits for the week before answering deferred (default 100 s of the ~120 s budget). */
+  deliverBudgetMs?: number;
   capUsd: number;
   fake?: Fake | null;
   makeWorld?: (w: { mcp_url: string; operator_token: string }, runDir: string, log: (e: string, d?: any) => void) => DeskWorld;
@@ -49,6 +51,7 @@ export class CreditDesk {
   private o: DeskOptions;
   private world: DeskWorld | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  private inflight = new Map<string, Promise<any>>();
   private onboarding: Promise<void> | null = null;
   private busy = 0;
   readonly tracer: Tracer;
@@ -207,23 +210,35 @@ export class CreditDesk {
   // ------------------------------------------------------------------ deliver
   async deliver(input: { event_id: string; kind: string; virtual_now?: string; payload?: any }) {
     const id = `${this.run()}::${input.event_id}`;
+    const running = this.inflight.get(id);
+    if (running) return { ...(await running), event_id: input.event_id };       // the same tick again while it is worked
     const prior = this.store.event(id);
     if (prior) return { ...prior.answer, event_id: input.event_id };
     const killed = this.killed();
     const answer = killed
       ? { event_id: input.event_id, status: 'ignored', summary: 'stopped: no more writes to the desk' }
       : input.kind === 'tick'
-        ? { event_id: input.event_id, status: 'accepted', ack: true, summary: 'tick accepted; the week is worked in arrival order' }
+        ? { event_id: input.event_id, status: 'deferred', ack: true, summary: 'tick accepted; the week is being worked' }
         : { event_id: input.event_id, status: 'ignored', summary: `no handler for ${input.kind}` };
     if (!this.store.claimEvent({ event_id: id, kind: input.kind, vnow: input.virtual_now, payload: input.payload }, answer)) {
       return { ...this.store.event(id)!.answer, event_id: input.event_id };
     }
-    if (answer.status === 'accepted') {
-      const job = this.queue.then(() => this.onTick(id, input.virtual_now ?? null, input.payload ?? {}));
-      this.queue = job.catch(() => {});
-      void job.then((r) => this.store.markEvent(id, 'done', r), (e) => { this.store.markEvent(id, 'failed', { error: (e as Error).message }); this.log('tick.failed', { error: (e as Error).message }); });
-    }
-    return answer;
+    if (answer.status !== 'deferred') return answer;
+    // The week is worked inside the delivery, so its desk calls belong to this tick, and the last tick's
+    // credit_read_desk happens before the run closes. If it runs past the budget, the answer says deferred
+    // and the work goes on.
+    const job = this.queue.then(() => this.onTick(id, input.virtual_now ?? null, input.payload ?? {}));
+    this.queue = job.catch(() => {});
+    const finished = job.then(
+      (r) => { const a = { event_id: input.event_id, status: 'handled', summary: String(r?.summary ?? 'week worked').slice(0, 400) }; this.store.setEventAnswer(id, a); this.store.markEvent(id, 'done', r); return a; },
+      (e) => { this.store.markEvent(id, 'failed', { error: (e as Error).message }); this.log('tick.failed', { error: (e as Error).message }); const a = { event_id: input.event_id, status: 'handled', summary: `week not worked: ${(e as Error).message.slice(0, 200)}` }; this.store.setEventAnswer(id, a); return a; });
+    this.inflight.set(id, finished);
+    void finished.finally(() => this.inflight.delete(id));
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<null>((r) => { timer = setTimeout(() => r(null), this.o.deliverBudgetMs ?? 100_000); });
+    const done = await Promise.race([finished, late]);
+    clearTimeout(timer);
+    return done ? { ...done, event_id: input.event_id } : answer;
   }
 
   /** Waits for every queued tick (tests and scripts). */
@@ -304,7 +319,9 @@ export class CreditDesk {
     const visits: Record<string, A.Visit> = {};
     for (const id of visitIds) {
       const r = await this.act(`${run}:visit:${week}:${id}`, 'visit', id, week, 'credit_send_officer', { borrower: id, reason: clip(triage.why[id] ?? 'weekly check', 200) });
-      if (r.ok) visits[id] = await A.visit(this.llm, run, week, id, r.result);
+      if (!r.ok) continue;
+      try { visits[id] = await A.visit(this.llm, run, week, id, r.result); }
+      catch (e) { this.log('visit.unread', { borrower: id, error: (e as Error).message }); visits[id] = { seen: clip(typeof r.result === 'string' ? r.result : String((r.result as any)?.seen ?? JSON.stringify(r.result)), 200), flags: [], good: [] }; }
     }
 
     // decide (model) -> guard (code)
@@ -333,11 +350,11 @@ export class CreditDesk {
     // write to the world
     const applied: any[] = [];
     for (const b of active) {
+      // The brief: the desk sets a limit for each borrower every week, an unchanged one included.
       const next = g.final.limits[b.id];
-      if (next === b.limit) continue;
-      const reason = clip(decision.reasons[b.id] ?? fallback ?? 'desk decision', 240);
+      const reason = clip(decision.reasons[b.id] ?? fallback ?? (next === b.limit ? 'held at the current limit' : 'desk decision'), 240);
       const r = await this.act(`${run}:limit:${week}:${b.id}`, 'limit', b.id, week, 'credit_set_limit', { borrower: b.id, limit: next, reason });
-      applied.push({ kind: 'limit', borrower: b.id, from: b.limit, to: next, ok: r.ok, result: r.result });
+      applied.push({ kind: 'limit', borrower: b.id, from: b.limit, to: next, changed: next !== b.limit, ok: r.ok, result: r.result });
     }
     for (const id of g.final.security) {
       const r = await this.act(`${run}:security:${id}`, 'security', id, week, 'credit_ask_security', { borrower: id, reason: clip(decision.reasons[id] ?? 'outlook at or above 40', 240) });
@@ -385,7 +402,7 @@ export class CreditDesk {
     this.store.saveWeek(week, record);
     mkdirSync(this.runDir(), { recursive: true });
     writeFileSync(join(this.runDir(), `week-${String(week).padStart(2, '0')}.json`), JSON.stringify(record, null, 2));
-    const summary = `week ${week}: ${applied.filter((a) => a.kind === 'limit').length} limits changed, ${g.notes.length} guard notes, visits ${visitIds.join(',') || 'none'}${due.length ? `, outlook filed for week ${due.join(',')}` : ''}${fallback ? ` (${fallback})` : ''}`;
+    const summary = `week ${week}: ${applied.filter((a) => a.kind === 'limit' && a.changed).length} limits changed, ${applied.filter((a) => a.kind === 'limit' && a.ok).length} set, ${g.notes.length} guard notes, visits ${visitIds.join(',') || 'none'}${due.length ? `, outlook filed for week ${due.join(',')}` : ''}${fallback ? ` (${fallback})` : ''}`;
     this.log('week.done', { week, summary });
     return { summary };
   }

@@ -23,7 +23,8 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
 
   // week 1
   const a1 = await desk.deliver({ event_id: 'tick-1', kind: 'tick', virtual_now: '2027-01-04T09:00:00Z' });
-  assert.equal(a1.status, 'accepted');
+  assert.equal(a1.status, 'handled', 'the week is worked inside the delivery');
+  assert.match(a1.summary, /week 1/);
   await desk.idle();
   const w1 = JSON.parse(readFileSync(join(dataDir, 'runs', 'run-1', 'week-01.json'), 'utf8'));
 
@@ -39,7 +40,9 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
   assert.equal(w1.triage.visits.length, 3);
   assert.equal(world.calls.filter((c) => c.tool === 'credit_send_officer').length, 2, 'two visits a week');
   const afterWeek1 = limitCalls(world).length;
-  assert.equal(afterWeek1, 3); // B01, B02, B04 changed; B05 unchanged
+  const borrowers = new Set(limitCalls(world).map((c: any) => c.args.borrower));
+  assert.equal(afterWeek1, borrowers.size, 'one limit write per borrower');
+  assert.ok(borrowers.has('B05'), 'an unchanged limit is set too: a limit for each borrower every week');
 
   // the same tick again: the first answer, nothing new done
   const again = await desk.deliver({ event_id: 'tick-1', kind: 'tick', virtual_now: '2027-01-04T09:00:00Z' });
@@ -98,7 +101,7 @@ test('start_session takes the world token as app_token, and a stop from another 
   assert.equal(opened, 'door');
   await desk.idle();
   const r = await desk.deliver({ event_id: 'CD-W01', kind: 'tick', payload: { week: 1 } });
-  assert.equal(r.status, 'accepted');
+  assert.equal(r.status, 'handled');
   await desk.idle();
   assert.ok(world.calls.some((c) => c.tool === 'credit_set_limit'), 'week 1 was worked');
 });
