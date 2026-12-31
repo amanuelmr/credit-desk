@@ -43,12 +43,35 @@ export function rowsOf(statement: any): any[] {
   return [];
 }
 
+/**
+ * The desk writes a statement line as "week|in|counterparty|amount" or "week|out|what|amount".
+ * Money in is a receipt unless the label says it is a draw on our limit or a returned item; money out is
+ * interest, a repayment, a returned item, or an ordinary payment.
+ */
+export function pipeRow(line: string): Record<string, number | string> | null {
+  const parts = line.split('|').map((x) => x.trim());
+  if (parts.length < 4) return null;
+  const week = Number(parts[0]); const dir = parts[1].toLowerCase(); const label = parts.slice(2, -1).join('|'); const amt = num(parts[parts.length - 1]);
+  if (!Number.isFinite(week)) return null;
+  const l = label.toLowerCase();
+  const row: Record<string, number | string> = { week, label };
+  if (/return|bounce|dishono|unpaid cheque|reversed/.test(l)) { row.returned = 1; if (dir === 'in' && amt > 0) row.receipts = -amt; }
+  else if (dir === 'in') { if (/\bdraw|drawdown|our limit|overdraft|loan from|advance from (the )?bank|debre selam/.test(l)) row.draws = amt; else row.receipts = amt; }
+  else if (/interest/.test(l)) row.interest = amt;
+  else if (/repay|principal/.test(l)) row.repayments = amt;
+  else row.payments = amt;
+  return row;
+}
+
 /** One row per week: sums several rows of the same week, and reads the common spellings. */
 export function normalise(statement: any): WeekRow[] {
   const byWeek = new Map<number, WeekRow>();
-  for (const r of rowsOf(statement)) {
-    const week = num(pick(r, ['week', 'wk', 'week_no', 'week_number', 'period']));
-    if (!week) continue;
+  for (const raw of rowsOf(statement)) {
+    const r = typeof raw === 'string' ? pipeRow(raw) : raw;
+    if (!r) continue;
+    const wv = pick(r, ['week', 'wk', 'week_no', 'week_number', 'period']);
+    if (wv === undefined || wv === '' || !Number.isFinite(Number(wv))) continue;
+    const week = num(wv);
     const w = byWeek.get(week) ?? { week, receipts: 0, draws: 0, interest: 0, repayments: 0, returned: 0, payments_out: 0 };
     w.receipts += num(pick(r, ['receipts', 'sales_receipts', 'customer_receipts', 'credits', 'deposits', 'inflows', 'money_in', 'paid_in']));
     w.draws += num(pick(r, ['draws', 'drawn_this_week', 'drawdowns', 'new_draws', 'draw']));

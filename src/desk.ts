@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStore, type Store } from './store.ts';
 import { Llm, SpendCapReached, type CallCost, type Fake } from './llm.ts';
-import { factCard, failingSignals, normalise, type FactCard } from './facts.ts';
+import { factCard, failingSignals, normalise, rowsOf, type FactCard } from './facts.ts';
 import { guard, type BorrowerState, type GuardNote } from './guard.ts';
 import { McpDesk, pick, type DeskState, type DeskWorld } from './world/desk.ts';
 import * as A from './agents.ts';
@@ -272,8 +272,10 @@ export class CreditDesk {
     // statements -> fact cards (code)
     const facts: Record<string, FactCard> = {};
     for (const b of active) {
-      const r = await this.world!.call('credit_read_statement', { borrower: b.id }, `statement-${b.id}-w${week}`);
-      let rows = normalise(r.ok ? r.data : []);
+      // The desk serves 1 to 8 weeks a call, and the quarter's weeks (1 on) apart from the year before.
+      const before = week < 8 ? await this.world!.call('credit_read_statement', { borrower: b.id, from_week: week - 8, to_week: 0 }, `statement-${b.id}-w${week}-before`) : null;
+      const r = await this.world!.call('credit_read_statement', { borrower: b.id, from_week: Math.max(1, week - 7), to_week: week }, `statement-${b.id}-w${week}`);
+      let rows = normalise({ rows: [...rowsOf(before?.ok ? before.data : []), ...rowsOf(r.ok ? r.data : [])] });
       if (!rows.length && r.ok && r.data) rows = normalise(await A.transcribe(this.llm, run, week, b.id, r.data));
       const nb = this.store.note(b.id) ?? {};
       const hist: number[] = [...(nb.drawn_hist ?? []), b.drawn].slice(-8);
