@@ -85,3 +85,20 @@ test('stop: no more writes, and a repeated stop gets the first answer', async ()
   assert.equal(limitCalls(world).length, 0);
   assert.equal(desk.status().state, 'stopped');
 });
+
+test('start_session takes the world token as app_token, and a stop from another run does not block this one', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'desk-'));
+  const world = new FakeDesk();
+  let opened = '';
+  const desk = new CreditDesk({ dataDir, capUsd: 1, fake: fakeModel, makeWorld: (w) => { opened = w.operator_token; return world; }, quiet: true, retryMs: 1 });
+  desk.stop({ stop_id: 'check-stop' });
+  assert.equal(desk.startSession({ run_id: 'r1', world: { mcp_url: 'https://fake' } }).accepted, false);
+  const a = desk.startSession({ run_id: 'r1', world: { mcp_url: 'https://fake', app_token: 'door' }, virtual_now: '2027-01-04T08:00:00Z' });
+  assert.equal(a.accepted, true, 'a refused start is not remembered, so the corrected one opens');
+  assert.equal(opened, 'door');
+  await desk.idle();
+  const r = await desk.deliver({ event_id: 'CD-W01', kind: 'tick', payload: { week: 1 } });
+  assert.equal(r.status, 'accepted');
+  await desk.idle();
+  assert.ok(world.calls.some((c) => c.tool === 'credit_set_limit'), 'week 1 was worked');
+});

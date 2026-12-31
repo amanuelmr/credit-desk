@@ -86,15 +86,21 @@ export class CreditDesk {
   }
 
   status() {
-    const state = this.store.get('kill') ? 'stopped' : this.busy > 0 ? 'working' : 'idle';
+    const state = this.killed() ? 'stopped' : this.busy > 0 ? 'working' : 'idle';
     return { state: state as 'working' | 'idle' | 'stopped', memory_version: String(this.store.weeks().length) };
+  }
+
+  /** A stop holds only for the run it was sent to (a contract check's stop never blocks the next real run). */
+  private killed(): boolean {
+    const k = this.store.get<{ run?: string }>('kill');
+    return !!k && (k.run ?? this.run()) === this.run();
   }
 
   stop(input: { stop_id: string; reason?: string; virtual_now?: string }) {
     const id = `${this.run()}::${input.stop_id}`;
     const first = this.store.firstAnswer('stop', id);
     if (first) return first;
-    this.store.set('kill', { stop_id: input.stop_id, reason: input.reason ?? '', vnow: input.virtual_now ?? null });
+    this.store.set('kill', { run: this.run(), stop_id: input.stop_id, reason: input.reason ?? '', vnow: input.virtual_now ?? null });
     this.log('kill.on', { stop_id: input.stop_id, reason: input.reason });
     return this.store.saveAnswer('stop', id, { stopped: true, open_actions: 0 });
   }
@@ -104,13 +110,17 @@ export class CreditDesk {
     const runId = String(input?.run_id ?? '');
     const first = this.store.firstAnswer('start_session', runId);
     if (first) return first;
-    if (!runId || !input?.world?.mcp_url || !input?.world?.operator_token) return this.store.saveAnswer('start_session', runId, { accepted: false, message: 'missing run_id, world.mcp_url or world.operator_token' });
+    // Sim Hours sends the world's door token as world.app_token; operator_token and token are accepted too.
+    const token = input?.world?.operator_token ?? input?.world?.app_token ?? input?.world?.token;
+    // A refusal is not stored, so a corrected retry of the same run can still open it.
+    if (!runId || !input?.world?.mcp_url || !token) return { accepted: false, message: 'missing run_id, world.mcp_url or world.app_token' };
+    const world = { mcp_url: String(input.world.mcp_url), operator_token: String(token) };
     const prev = this.store.get<any>('session');
     if (prev?.run_id && prev.run_id !== runId) {
       this.store.archiveTo(join(this.o.dataDir, 'archive', `${safe(prev.run_id)}.sqlite`));
       this.log('run.archived', { previous: prev.run_id, next: runId });
     }
-    this.store.set('session', { run_id: runId, world: input.world, virtual_now: input.virtual_now ?? null, brief: clip(input.brief, 4000), goal: input.goal ?? null });
+    this.store.set('session', { run_id: runId, world, virtual_now: input.virtual_now ?? null, brief: clip(input.brief, 4000), goal: input.goal ?? null });
     this.store.set('kill', null);
     this.connectWorld();
     mkdirSync(this.runDir(), { recursive: true });
@@ -190,7 +200,7 @@ export class CreditDesk {
     const id = `${this.run()}::${input.event_id}`;
     const prior = this.store.event(id);
     if (prior) return { ...prior.answer, event_id: input.event_id };
-    const killed = !!this.store.get('kill');
+    const killed = this.killed();
     const answer = killed
       ? { event_id: input.event_id, status: 'ignored', summary: 'stopped: no more writes to the desk' }
       : input.kind === 'tick'

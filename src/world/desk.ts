@@ -1,4 +1,4 @@
-// The desk's world over MCP: world.mcp_url + operator_token from start_session.
+// The desk's world over MCP: world.mcp_url + the door token (world.app_token) from start_session.
 // Tool names come from the brief (credit_open_desk ... credit_file_outlook). Their argument and answer
 // fields are not documented, so arguments are fitted to each tool's input schema by field-name synonyms,
 // answers are read by common spellings, and on connect the full tool list (names, descriptions, input
