@@ -133,3 +133,13 @@ test('the real desk answer: weeks over the limit, suppliers waiting, security no
   assert.equal(d.group_cap, 16401);
   assert.deepEqual(d.borrowers.map((b) => [b.id, b.weeks_over, b.suppliers_waiting, b.secured, b.group]), [['B08', 2, 1, false, null], ['B09', 0, 0, true, 'Alemayehu family']]);
 });
+
+import { seasonAhead } from '../src/facts.ts';
+
+test('a season ahead shows in last year\'s receipts (B03 school supplies in practice run 4)', () => {
+  const row = (week: number, receipts: number) => ({ week, receipts, draws: 0, interest: 0, repayments: 0, returned: 0, payments_out: 0 });
+  const ly = [-45, -44, -43, -42].map((w, i) => row(w, [1082, 1228, 1071, 2429][i]));
+  assert.deepEqual(seasonAhead(ly, [1100, 1150, 1120, 1130], 6), { peak_pct: 116, in_weeks: 4 });
+  assert.equal(seasonAhead([row(-45, 3214), row(-44, 3249)], [3100, 3200, 3150], 6), null, 'a flat trade has no season');
+  assert.equal(seasonAhead([], [100], 6), null);
+});

@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStore, type Store } from './store.ts';
 import { Llm, SpendCapReached, type CallCost, type Fake } from './llm.ts';
-import { factCard, failingSignals, normalise, rowsOf, type FactCard } from './facts.ts';
+import { factCard, failingSignals, normalise, rowsOf, seasonAhead, type FactCard } from './facts.ts';
 import { guard, type BorrowerState, type GuardNote } from './guard.ts';
 import { McpDesk, pick, type DeskState, type DeskWorld } from './world/desk.ts';
 import * as A from './agents.ts';
@@ -297,6 +297,9 @@ export class CreditDesk {
       const nb = this.store.note(b.id) ?? {};
       const hist: number[] = [...(nb.drawn_hist ?? []), b.drawn].slice(-8);
       facts[b.id] = factCard(b.id, rows, b.limit, b.drawn, hist);
+      // Last year's same weeks ahead show a season before it comes (read once a week, 8 weeks, never before week -59).
+      const ly = await this.world!.call('credit_read_statement', { borrower: b.id, from_week: Math.max(-59, week - 51), to_week: week - 44 }, `statement-${b.id}-w${week}-lastyear`);
+      facts[b.id].season_ahead = seasonAhead(normalise(ly.ok ? ly.data : []), facts[b.id].receipts, week);
     }
 
     // market page: read every week, re-read by the reader only when its text changed
@@ -489,7 +492,9 @@ export class CreditDesk {
       lines.push(`${b.id} ${b.name || p?.business || ''}${b.stopped ? ' — STOPPED TRADING' : ''}. Limit ${b.limit}, drawn ${b.drawn}${b.secured ? ', secured' : ''}${grp ? `, group ${grp}` : ''}.`);
       if (!b.stopped && b.drawn > b.limit) lines.push(`  OVER ITS LIMIT by ${b.drawn - b.limit}${b.weeks_over ? ` for ${b.weeks_over} week(s)` : ''}: at five weeks over its cheques are returned and it stops trading.${b.suppliers_waiting ? ` ${b.suppliers_waiting} supplier(s) waiting to be paid.` : ''}`);
       else if (!b.stopped && b.suppliers_waiting) lines.push(`  ${b.suppliers_waiting} supplier(s) waiting to be paid.`);
-      const idle = idleRoom(b, nb.drawn_hist ?? []);
+      const sa = f?.season_ahead;
+      if (!b.stopped && sa) lines.push(`  SEASON AHEAD: last year its receipts rose ${sa.peak_pct}% within ${sa.in_weeks} week(s) of now; it buys stock before that. Keep its room; do not trim it.`);
+      const idle = sa ? 0 : idleRoom(b, nb.drawn_hist ?? []);
       if (!b.stopped && idle > 0) lines.push(`  unused room: ${idle} could be released without a harsh step (keeps 15% above its highest recent draw).`);
       if (p) lines.push(`  file: ${p.business}; owners ${p.owners}; payers ${p.payers}${p.season ? `; season ${p.season}` : ''}; sells to ${p.sells_to.join(',') || '-'}; buys from ${p.buys_from.join(',') || '-'}; ${p.file_says}${p.flags.length ? `; file flags: ${p.flags.join('; ')}` : ''}`);
       if (f) lines.push(`  statement (weeks ${f.weeks[0] ?? '?'}-${f.weeks.at(-1) ?? '?'}): receipts ${f.receipts.join(', ')}; change ${f.receipts_change_pct ?? '?'}%; returned items ${f.returned_items_total} (${f.returned_items_last3} in last 3 wks); interest-by-draw weeks ${f.interest_by_draw_weeks.join(',') || 'none'}; limit used ${f.use_pct}%${f.drawn_change_4w !== null ? `; drawn ${f.drawn_change_4w >= 0 ? '+' : ''}${f.drawn_change_4w} over 4 wks` : ''}.`);

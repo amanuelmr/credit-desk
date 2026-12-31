@@ -7,6 +7,8 @@
 export type WeekRow = { week: number; receipts: number; draws: number; interest: number; repayments: number; returned: number; payments_out: number };
 export type FactCard = {
   id: string;
+  /** Last year, the next eight weeks: the highest weekly receipts against this year's recent average, and in how many weeks. */
+  season_ahead?: { peak_pct: number; in_weeks: number } | null;
   weeks: number[];
   receipts: number[];
   receipts_early_avg: number | null;   // first half of the weeks seen
@@ -118,4 +120,16 @@ export function factCard(id: string, rows: WeekRow[], limit: number, drawn: numb
 /** Two or more distinct failing signals, from the statement and the reader's notes (visit, file, market). */
 export function failingSignals(card: FactCard | null, readerFlags: string[] = []): string[] {
   return [...new Set([...(card?.signals ?? []), ...readerFlags.map((f) => `note: ${f}`)])];
+}
+
+/**
+ * Last year's receipts for the weeks ahead against this year's recent receipts: a trade whose money comes in a season
+ * (coffee at harvest, school supplies at term) shows it a year before. null when last year was flat (under +40%).
+ */
+export function seasonAhead(lastYearAhead: WeekRow[], recent: number[], weekNow: number): { peak_pct: number; in_weeks: number } | null {
+  const base = recent.length ? recent.slice(-4).reduce((a, b) => a + b, 0) / Math.min(4, recent.length) : 0;
+  if (!base || !lastYearAhead.length) return null;
+  const top = lastYearAhead.reduce((m, r) => (r.receipts > m.receipts ? r : m), lastYearAhead[0]);
+  const pct = Math.round((top.receipts / base - 1) * 100);
+  return pct >= 40 ? { peak_pct: pct, in_weeks: top.week + 52 - weekNow } : null;
 }
