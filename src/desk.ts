@@ -255,6 +255,7 @@ export class CreditDesk {
 
   async onTick(eventId: string, vnow: string | null, payload: any): Promise<any> {
     if (!this.world) return { summary: 'no session' };
+    if (!eventId.startsWith(`${this.run()}::`)) return { summary: 'tick of an earlier run: not worked' };   // never act on another run's desk
     this.busy++;
     try {
       if (this.onboarding) await this.onboarding;
