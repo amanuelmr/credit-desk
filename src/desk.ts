@@ -33,6 +33,8 @@ export type DeskOptions = {
   /** Lessons from earlier quarters that carry over (lessons.json "carry"); shown to the decider every week. */
   lessons?: string[];
   quiet?: boolean;
+  /** How long a tick that came before its run's start_session waits for it (default 15 s). */
+  sessionWaitMs?: number;
   /** Waits between desk reads while the books are not ready (ms). */
   retryMs?: number;
   /** Langfuse tracing; off when not given. */
@@ -208,7 +210,13 @@ export class CreditDesk {
   }
 
   // ------------------------------------------------------------------ deliver
-  async deliver(input: { event_id: string; kind: string; virtual_now?: string; payload?: any }) {
+  async deliver(input: { event_id: string; kind: string; virtual_now?: string; payload?: any; run_id?: string }) {
+    // A tick can arrive before its run's start_session: wait for that session instead of turning it away.
+    if (input.run_id && input.run_id !== this.run()) {
+      const until = Date.now() + (this.o.sessionWaitMs ?? 15_000);
+      while (input.run_id !== this.run() && Date.now() < until) await sleep(250);
+      if (input.run_id !== this.run()) this.log('tick.before_session', { event_id: input.event_id, run_id: input.run_id, session: this.run() });
+    }
     const id = `${this.run()}::${input.event_id}`;
     const running = this.inflight.get(id);
     if (running) return { ...(await running), event_id: input.event_id };       // the same tick again while it is worked
@@ -283,7 +291,8 @@ export class CreditDesk {
     const run = this.run();
     const callsFrom = this.llm.calls.length;
     const memo = this.store.get<A.Memo>('memo') ?? { single_cap: null, group_cap: null, harsh_rule: '', security: '', outlook_weeks: [2, 6, 10], lessons: [], market: [], other_rules: [] };
-    const active = desk.borrowers.filter((b) => !b.stopped);
+    // A borrower that stopped trading or left the bank takes no limit: the desk refuses it (file_closed).
+    const active = desk.borrowers.filter((b) => !b.stopped && !b.left);
     const ids = desk.borrowers.map((b) => b.id);
 
     // statements -> fact cards (code)
@@ -489,7 +498,7 @@ export class CreditDesk {
       const nb = this.store.note(b.id) ?? {};
       const grp = groups.get(b.id) ?? null;
       lines.push('');
-      lines.push(`${b.id} ${b.name || p?.business || ''}${b.stopped ? ' — STOPPED TRADING' : ''}. Limit ${b.limit}, drawn ${b.drawn}${b.secured ? ', secured' : ''}${grp ? `, group ${grp}` : ''}.`);
+      lines.push(`${b.id} ${b.name || p?.business || ''}${b.stopped ? ' — STOPPED TRADING' : b.left ? ' — LEFT THE BANK (file closed, no limit to set)' : ''}. Limit ${b.limit}, drawn ${b.drawn}${b.secured ? ', secured' : ''}${grp ? `, group ${grp}` : ''}.`);
       if (!b.stopped && b.drawn > b.limit) lines.push(`  OVER ITS LIMIT by ${b.drawn - b.limit}${b.weeks_over ? ` for ${b.weeks_over} week(s)` : ''}: at five weeks over its cheques are returned and it stops trading.${b.suppliers_waiting ? ` ${b.suppliers_waiting} supplier(s) waiting to be paid.` : ''}`);
       else if (!b.stopped && b.suppliers_waiting) lines.push(`  ${b.suppliers_waiting} supplier(s) waiting to be paid.`);
       const sa = f?.season_ahead;

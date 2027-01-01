@@ -116,7 +116,10 @@ async function handle(item: any): Promise<{ output?: Record<string, unknown>; er
   const name = toolName(item);
   if (!name) return { error: { code: 'bad_request', message: 'no tool name in item' } };
   const dedupe = String(pick(item, 'webhook_id', 'headers.webhook-id') ?? messageId);
-  const out = await callTool(sys, String(name), toolArgs(item), dedupe);
+  const args: any = toolArgs(item);
+  // A tick can come before its run's start_session: deliver waits for that run, so it needs the item's run_id.
+  if (name === 'deliver' && args && typeof args === 'object' && !args.run_id && pick(item, 'run_id')) args.run_id = String(pick(item, 'run_id'));
+  const out = await callTool(sys, String(name), args, dedupe);
   return toolOutput(out.result, out.isError);
 }
 

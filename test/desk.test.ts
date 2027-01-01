@@ -105,3 +105,14 @@ test('start_session takes the world token as app_token, and a stop from another 
   await desk.idle();
   assert.ok(world.calls.some((c) => c.tool === 'credit_set_limit'), 'week 1 was worked');
 });
+
+test('a tick that comes before its start_session waits for it and is worked on that run', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'desk-'));
+  const world = new FakeDesk();
+  const desk = new CreditDesk({ dataDir, capUsd: 1, fake: fakeModel, makeWorld: () => world, quiet: true, retryMs: 1, sessionWaitMs: 2000 });
+  const early = desk.deliver({ event_id: 'CD-W01', kind: 'tick', run_id: 'r-early', payload: { week: 1 } });
+  setTimeout(() => desk.startSession({ run_id: 'r-early', world: { mcp_url: 'https://fake', app_token: 'door' } }), 300);
+  const a = await early;
+  assert.equal(a.status, 'handled');
+  assert.ok(limitCalls(world).length > 0, 'the week was worked once the session started');
+});

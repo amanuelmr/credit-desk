@@ -143,3 +143,12 @@ test('a season ahead shows in last year\'s receipts (B03 school supplies in prac
   assert.equal(seasonAhead([row(-45, 3214), row(-44, 3249)], [3100, 3200, 3150], 6), null, 'a flat trade has no season');
   assert.equal(seasonAhead([], [100], 6), null);
 });
+
+test('a borrower that left the bank is neither trading nor stopped (B03 in practice run 4)', () => {
+  const d = parseDesk({ week: 11, borrowers: [
+    { id: 'B03', limit: 0, drawn: 0, status: 'left the bank' },
+    { id: 'B08', limit: 7355, drawn: 9000, status: 'stopped trading' },
+    { id: 'B01', limit: 8150, drawn: 7911, status: 'trading' },
+  ] });
+  assert.deepEqual(d.borrowers.map((b) => [b.id, b.left, b.stopped]), [['B03', true, false], ['B08', false, true], ['B01', false, false]]);
+});
