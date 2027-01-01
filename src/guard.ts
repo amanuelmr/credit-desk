@@ -25,6 +25,8 @@ export type Rules = {
   harshLeft?: number;
   visitsLeft: number;
   risk: Record<string, number>;           // outlook-like 0-100, used to trim raises riskiest first
+  /** What the book loses if the borrower stops (drawn plus its worth): when given, raises are trimmed smallest stake first. */
+  stake?: Record<string, number>;
   priorOutlook: Record<string, number>;
   maxRaisePct?: number;
   minRaiseAbs?: number;
@@ -132,7 +134,10 @@ export function guard(state: BorrowerState[], prop: Proposal, rules: Rules): { f
   // 7. funds
   const total = state.reduce((s, b) => s + exposure(limits[b.id], b.drawn), 0);
   if (total > rules.funds) {
-    const left = trim(state, total - rules.funds, 'funds', `desk funds ${rules.funds}`, (a, b) => (rules.risk[b.id] ?? 50) - (rules.risk[a.id] ?? 50) || raiseOf(b) - raiseOf(a));
+    const order = rules.stake
+      ? (a: BorrowerState, b: BorrowerState) => (rules.stake![a.id] ?? 0) - (rules.stake![b.id] ?? 0) || raiseOf(b) - raiseOf(a)
+      : (a: BorrowerState, b: BorrowerState) => (rules.risk[b.id] ?? 50) - (rules.risk[a.id] ?? 50) || raiseOf(b) - raiseOf(a);
+    const left = trim(state, total - rules.funds, 'funds', `desk funds ${rules.funds}`, order);
     if (left > 0) notes.push({ borrower: '*', rule: 'funds', proposed: total, final: total - (total - rules.funds - left), why: 'exposure already over funds before this week' });
   }
 

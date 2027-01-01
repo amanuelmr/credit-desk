@@ -191,3 +191,21 @@ test('failing needs two signs and one of them hard; using the limit or a dip alo
   assert.equal(isFailing(['receipts down 52%', '2 returned item(s) in the last 3 weeks']), true);
   assert.equal(isFailing(['interest paid by drawing in 2 of the last 3 weeks', 'note: yard empty']), true);
 });
+
+import { fileFacts, expansionStep } from '../src/desk.ts';
+
+test('the file: ask, worth and new trade; a new-trade ask is given a tenth first, then in steps (closed files 2 and 3)', () => {
+  const f = fileFacts({ status: 'ok', response: { asks_for: 10789, valued_last_year: 3596, notes: 'Its main customer has slowed down. Asks for more to hire trucks and sell to small builders.' } }, 7392);
+  assert.deepEqual([f.ask, f.worth, f.expansion], [10789, 3596, true]);
+  assert.equal(expansionStep(f, 1), Math.round(7392 + 3397 * 0.1));
+  assert.equal(expansionStep(f, 3), Math.round(7392 + 3397 * 0.4));
+  assert.equal(expansionStep(f, 13), 10789);
+  assert.equal(expansionStep(fileFacts({ asks_for: 14485, notes: 'Asks for more for the washed coffee season.' }, 4595), 5), 0);
+});
+
+test('the stake orders raises when funds are short: the smallest stake is trimmed first', () => {
+  const over = [{ id: 'B01', limit: 5000, drawn: 5000 }, { id: 'B10', limit: 5000, drawn: 5000 }];
+  const { final } = guard(over, { limits: { B01: 6000, B10: 6000 }, security: [], visits: [], outlook: {} },
+    rules({ funds: 11000, stake: { B01: 9000, B10: 5500 } }));
+  assert.deepEqual([final.limits.B01, final.limits.B10], [6000, 5000]);
+});

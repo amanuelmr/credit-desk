@@ -203,6 +203,7 @@ export class CreditDesk {
       if (this.store.get(`profile.${b.id}`)) continue;
       const f = await this.world!.call('credit_read_file', { borrower: b.id }, `file-${b.id}-w0`);
       if (!f.ok) { this.log('onboard.file_unread', { borrower: b.id, error: f.error?.code }); continue; }   // read again next week
+      this.store.set(`file.${b.id}`, fileFacts(f.data, b.limit));
       const prof = await A.profile(this.llm, run, b.id, f.data, ids.filter((x) => x !== b.id));
       this.store.set(`profile.${b.id}`, prof);
     }
@@ -361,9 +362,15 @@ export class CreditDesk {
     // funds only the shortfall is trimmed, from the most unused room after the next eight weeks' seasonal lots; every limit
     // keeps headroom above drawn and room for the seasonal lot it buys next (same weeks last year).
     const sound = active.filter((b) => !harsh.has(b.id));
+    const file = (id: string) => this.store.get<FileFacts>(`file.${id}`);
+    // A skipped lot costs up to two thirds of the borrower's worth; a stop costs its drawn and its worth. Room for lots
+    // is kept only where the worth makes it count (practice runs 5-7: the big accounts stopped while a coffee exporter
+    // worth 499 kept its room).
+    const lotCounts = (id: string) => (file(id)?.worth ?? Infinity) >= 1500;
     const floorOf = (b: DeskBorrower, reserve: boolean) => Math.max(
       coverTarget(b, this.store.note(b.id)?.drawn_hist ?? [], false) ?? 0,
-      b.drawn + (reserve ? facts[b.id]?.lot_reserve ?? 0 : facts[b.id]?.lot_ahead ?? 0));
+      b.drawn + (!lotCounts(b.id) ? 0 : reserve ? facts[b.id]?.lot_reserve ?? 0 : facts[b.id]?.lot_ahead ?? 0),
+      expansionStep(file(b.id), week));
     for (const b of sound) {
       const proposed = decision.limits[b.id] ?? b.limit;
       const floor = Math.max(floorOf(b, false), b.limit);
@@ -393,6 +400,7 @@ export class CreditDesk {
     const g = guard(state, { limits: decision.limits, security: decision.security, visits: [], outlook: decision.outlook }, {
       funds, singleCap: desk.single_cap ?? memo.single_cap, groupCap: desk.group_cap ?? memo.group_cap ?? memo.single_cap,
       harshAllowed: harsh, harshLeft: 2 - this.store.harshSteps(run, week - 4, week - 1), visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
+      stake: Object.fromEntries(desk.borrowers.map((b) => [b.id, Math.max(b.limit, b.drawn) + (file(b.id)?.worth ?? 0) - (harsh.has(b.id) ? 1e6 : 0)])),
     });
     g.notes.unshift(...visitNotes, ...g0);
     for (const b of active) {
@@ -670,4 +678,26 @@ export function coverTarget(b: { limit: number; drawn: number; stopped?: boolean
 export function isFailing(signals: string[]): boolean {
   const real = signals.filter((x) => !/limit \d+% used/.test(x));
   return real.length >= 2 && real.some((x) => /returned item|interest paid by drawing/.test(x));
+}
+
+export type FileFacts = { ask: number; worth: number | null; opening: number; expansion: boolean; notes: string };
+
+/** What the file says that the code uses: the ask, last year's worth, the opening limit and whether the ask is for new trade. */
+export function fileFacts(data: any, opening: number): FileFacts {
+  const d = data?.response ?? data ?? {};
+  const notes = String(d.notes ?? '');
+  return {
+    ask: Number(d.asks_for) || 0,
+    worth: Number.isFinite(Number(d.valued_last_year)) ? Number(d.valued_last_year) : null,
+    opening,
+    expansion: /trucks|small builders|small shops|new customers|branch/i.test(notes),
+    notes: notes.slice(0, 300),
+  };
+}
+
+/** A borrower asking for money to reach new trade gets a tenth of the gap first, then steps (closed files 2 and 3). */
+export function expansionStep(f: FileFacts | null | undefined, week: number): number {
+  if (!f?.expansion || f.ask <= f.opening) return 0;
+  const share = Math.min(1, 0.1 + 0.15 * Math.max(0, week - 1));
+  return Math.round(f.opening + (f.ask - f.opening) * share);
 }
