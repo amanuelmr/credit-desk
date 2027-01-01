@@ -155,9 +155,10 @@ test('a borrower that left the bank is neither trading nor stopped (B03 in pract
 
 import { coverTarget } from '../src/desk.ts';
 
-test('a sound borrower over its limit is covered with two weeks of draw growth; a failing one is not (practice run 5)', () => {
+test('a sound borrower keeps headroom above its draw: two weeks of growth, at least 10%; a failing one does not (practice run 5)', () => {
   assert.equal(coverTarget({ limit: 7940, drawn: 9402 }, [8000, 8522], false), Math.ceil(9402 + 2 * ((9402 - 8000) / 2)));
-  assert.equal(coverTarget({ limit: 7296, drawn: 7508 }, [], false), Math.ceil(7508 * 1.05));
+  assert.equal(coverTarget({ limit: 7296, drawn: 7508 }, [], false), Math.ceil(7508 * 11 / 10));
+  assert.equal(coverTarget({ limit: 1604, drawn: 1604 }, [1604], false), Math.ceil(1604 * 11 / 10));
   assert.equal(coverTarget({ limit: 7940, drawn: 9402 }, [8000], true), null);
-  assert.equal(coverTarget({ limit: 6008, drawn: 5173 }, [], false), null);
+  assert.equal(coverTarget({ limit: 6008, drawn: 0 }, [], false), null);
 });

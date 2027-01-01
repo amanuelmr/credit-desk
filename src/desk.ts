@@ -350,12 +350,13 @@ export class CreditDesk {
     const prior = this.priorOutlooks();
     const g0: GuardNote[] = [];
     const harsh = new Set(active.filter((b) => failingSignals(facts[b.id], [...(visits[b.id]?.flags ?? []), ...this.lastVisitFlags(b.id)]).length >= 2).map((b) => b.id));
-    // A sound borrower over its limit is covered in code: the decider held such limits all quarter (practice run 5).
-    // Five weeks over returns its cheques and it stops trading. The guard still applies funds, caps and move size.
+    // Every sound borrower keeps headroom above what it has drawn, set in code: the decider set limits at the drawn
+    // amount or held them below it (practice runs 3-5), so the week's draws took borrowers over their limits, and five
+    // weeks over returns its cheques. The guard still applies funds, caps and move size.
     for (const b of active) {
       const target = coverTarget(b, this.store.note(b.id)?.drawn_hist ?? [], harsh.has(b.id));
       if (target && (decision.limits[b.id] ?? b.limit) < target) {
-        g0.push({ borrower: b.id, rule: 'cover_over_limit', proposed: decision.limits[b.id] ?? b.limit, final: target, why: `drawn ${b.drawn} over limit ${b.limit}; covered with two weeks of its draw growth` });
+        g0.push({ borrower: b.id, rule: 'headroom', proposed: decision.limits[b.id] ?? b.limit, final: target, why: `drawn ${b.drawn}: limit kept above it by two weeks of its draw growth, at least 10%` });
         decision.limits[b.id] = target;
       }
     }
@@ -614,10 +615,10 @@ export function outlookFloor(weeksOver: number, over: boolean): number {
   return [15, 25, 35, 55, 80][Math.min(4, Math.max(0, weeksOver - 1))] ?? 15;
 }
 
-/** The limit that covers a sound borrower over its limit: drawn plus two weeks of its recent draw growth (at least 5%). Null when it is not over, or is failing. */
+/** The least limit for a sound borrower: drawn plus two weeks of its recent draw growth, at least 10% above drawn. Null when it is failing, stopped or gone. */
 export function coverTarget(b: { limit: number; drawn: number; stopped?: boolean; left?: boolean }, drawnHist: number[], failing: boolean): number | null {
-  if (failing || b.stopped || b.left || b.drawn <= b.limit) return null;
+  if (failing || b.stopped || b.left || b.drawn <= 0) return null;
   const hist = [...drawnHist.slice(-3), b.drawn];
   const growth = hist.length > 1 ? Math.max(0, (hist[hist.length - 1] - hist[0]) / (hist.length - 1)) : 0;
-  return Math.ceil(Math.max(b.drawn * 1.05, b.drawn + 2 * growth));
+  return Math.ceil(Math.max(b.drawn * 11 / 10, b.drawn + 2 * growth));
 }

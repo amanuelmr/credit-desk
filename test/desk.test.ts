@@ -28,10 +28,10 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
   await desk.idle();
   const w1 = JSON.parse(readFileSync(join(dataDir, 'runs', 'run-1', 'week-01.json'), 'utf8'));
 
-  // the guard: B02's harsh cut lifted (not failing), B01's harsh cut allowed (failing), B04 capped by move size then group
+  // B02's cut lifted to headroom above its draw (not failing), B01's harsh cut allowed (failing), B04 capped by move size then group
   const by = (id: string, rule: string) => w1.guard.find((n: any) => n.borrower === id && n.rule === rule);
-  assert.ok(by('B02', 'harsh_step'), 'B02 harsh step corrected');
-  assert.equal(w1.final.limits.B02, 3500);
+  assert.ok(by('B02', 'headroom'), 'B02 kept headroom');
+  assert.equal(w1.final.limits.B02, 3850);
   assert.equal(w1.final.limits.B01, 3000);
   assert.ok(w1.harsh_allowed.includes('B01'));
   assert.ok(by('B04', 'move_size'));
@@ -74,7 +74,7 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
   assert.match(md, /## Outlooks beside what happened/);
   assert.match(md, /\| B01 \| 85 \|.*stopped trading \|/);
   assert.match(md, /## Week 1/);
-  assert.match(md, /B02 harsh_step: proposed 1,000, final 3,500/);
+  assert.match(md, /B02 headroom: proposed 1,000, final 3,850/);
 });
 
 test('stop: no more writes, and a repeated stop gets the first answer', async () => {
