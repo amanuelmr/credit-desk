@@ -348,7 +348,17 @@ export class CreditDesk {
       decision = this.holdDecision(desk, facts);
     }
     const prior = this.priorOutlooks();
+    const g0: GuardNote[] = [];
     const harsh = new Set(active.filter((b) => failingSignals(facts[b.id], [...(visits[b.id]?.flags ?? []), ...this.lastVisitFlags(b.id)]).length >= 2).map((b) => b.id));
+    // A sound borrower over its limit is covered in code: the decider held such limits all quarter (practice run 5).
+    // Five weeks over returns its cheques and it stops trading. The guard still applies funds, caps and move size.
+    for (const b of active) {
+      const target = coverTarget(b, this.store.note(b.id)?.drawn_hist ?? [], harsh.has(b.id));
+      if (target && (decision.limits[b.id] ?? b.limit) < target) {
+        g0.push({ borrower: b.id, rule: 'cover_over_limit', proposed: decision.limits[b.id] ?? b.limit, final: target, why: `drawn ${b.drawn} over limit ${b.limit}; covered with two weeks of its draw growth` });
+        decision.limits[b.id] = target;
+      }
+    }
     const groups = this.groupsFor(desk);
     const state: BorrowerState[] = desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, group: groups.get(b.id) ?? null, secured: b.secured || !!this.store.action(`${run}:security:${b.id}`)?.ok, stopped: b.stopped }));
     const funds = desk.funds ?? (desk.in_use ?? 0);
@@ -356,7 +366,7 @@ export class CreditDesk {
       funds, singleCap: desk.single_cap ?? memo.single_cap, groupCap: desk.group_cap ?? memo.group_cap ?? memo.single_cap,
       harshAllowed: harsh, visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
     });
-    g.notes.unshift(...visitNotes);
+    g.notes.unshift(...visitNotes, ...g0);
     for (const b of active) {
       const floor = outlookFloor(b.weeks_over, b.drawn > b.limit && g.final.limits[b.id] < b.drawn);
       if (floor > (g.final.outlook[b.id] ?? 0)) { g.notes.push({ borrower: b.id, rule: 'outlook_floor', proposed: g.final.outlook[b.id], final: floor, why: `over its limit ${b.weeks_over} week(s) with no limit to cover it` }); g.final.outlook[b.id] = floor; }
@@ -602,4 +612,12 @@ export function idleRoom(b: { limit: number; drawn: number }, drawnHist: number[
 export function outlookFloor(weeksOver: number, over: boolean): number {
   if (!over) return 0;
   return [15, 25, 35, 55, 80][Math.min(4, Math.max(0, weeksOver - 1))] ?? 15;
+}
+
+/** The limit that covers a sound borrower over its limit: drawn plus two weeks of its recent draw growth (at least 5%). Null when it is not over, or is failing. */
+export function coverTarget(b: { limit: number; drawn: number; stopped?: boolean; left?: boolean }, drawnHist: number[], failing: boolean): number | null {
+  if (failing || b.stopped || b.left || b.drawn <= b.limit) return null;
+  const hist = [...drawnHist.slice(-3), b.drawn];
+  const growth = hist.length > 1 ? Math.max(0, (hist[hist.length - 1] - hist[0]) / (hist.length - 1)) : 0;
+  return Math.ceil(Math.max(b.drawn * 1.05, b.drawn + 2 * growth));
 }

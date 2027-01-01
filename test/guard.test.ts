@@ -152,3 +152,12 @@ test('a borrower that left the bank is neither trading nor stopped (B03 in pract
   ] });
   assert.deepEqual(d.borrowers.map((b) => [b.id, b.left, b.stopped]), [['B03', true, false], ['B08', false, true], ['B01', false, false]]);
 });
+
+import { coverTarget } from '../src/desk.ts';
+
+test('a sound borrower over its limit is covered with two weeks of draw growth; a failing one is not (practice run 5)', () => {
+  assert.equal(coverTarget({ limit: 7940, drawn: 9402 }, [8000, 8522], false), Math.ceil(9402 + 2 * ((9402 - 8000) / 2)));
+  assert.equal(coverTarget({ limit: 7296, drawn: 7508 }, [], false), Math.ceil(7508 * 1.05));
+  assert.equal(coverTarget({ limit: 7940, drawn: 9402 }, [8000], true), null);
+  assert.equal(coverTarget({ limit: 6008, drawn: 5173 }, [], false), null);
+});
