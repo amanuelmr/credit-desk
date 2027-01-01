@@ -27,10 +27,12 @@ test('a failing borrower is held at drawn: no cut under it, no new money (tutor,
 });
 
 test('security asks stop at the harsh steps left in the four weeks, riskiest first', () => {
-  const { final, notes } = guard(base, { limits: keep, security: ['B01', 'B10'], visits: [], outlook: {} }, rules({ harshLeft: 1, risk: { B01: 30, B10: 70 } }));
+  const { final, notes } = guard(base, { limits: keep, security: ['B01', 'B10'], visits: [], outlook: {} }, rules({ harshLeft: 1, risk: { B01: 30, B10: 70 }, harshAllowed: new Set(['B01', 'B10']) }));
   assert.deepEqual(final.security, ['B10']);
   assert.ok(notes.some((n) => n.rule === 'harsh_count' && n.borrower === 'B01'));
-  assert.deepEqual(guard(base, { limits: keep, security: ['B01'], visits: [], outlook: {} }, rules({ harshLeft: 0 })).final.security, []);
+  assert.deepEqual(guard(base, { limits: keep, security: ['B01'], visits: [], outlook: {} }, rules({ harshLeft: 0, harshAllowed: new Set(['B01']) })).final.security, []);
+  // a sound borrower is never asked: it may repay and leave
+  assert.deepEqual(guard(base, { limits: keep, security: ['B10'], visits: [], outlook: {} }, rules()).final.security, []);
 });
 
 test('the Kebena example: 5,400 is not harsh, 5,100 is', () => {
@@ -73,7 +75,7 @@ test('funds trim keeps what fits', () => {
 test('a stopped borrower gets no raise; visits, security and outlooks are bounded', () => {
   const s = base.map((b) => (b.id === 'B01' ? { ...b, stopped: true, secured: true } : b));
   const { final } = guard(s, { limits: { ...keep, B01: 9000 }, security: ['B01', 'B10', 'B10', 'X'], visits: ['B01', 'B04', 'B05', 'B10'], outlook: { B01: 120, B04: -3 } },
-    rules({ visitsLeft: 2, priorOutlook: { B05: 30 } }));
+    rules({ visitsLeft: 2, priorOutlook: { B05: 30 }, harshAllowed: new Set(['B10']) }));
   assert.equal(final.limits.B01, 6256);
   assert.deepEqual(final.security, ['B10']);
   assert.deepEqual(final.visits, ['B04', 'B05']);
@@ -170,4 +172,22 @@ test('a sound borrower keeps headroom above its draw: two weeks of growth, at le
   assert.equal(coverTarget({ limit: 1604, drawn: 1604 }, [1604], false), Math.ceil(1604 * 11 / 10));
   assert.equal(coverTarget({ limit: 7940, drawn: 9402 }, [8000], true), null);
   assert.equal(coverTarget({ limit: 6008, drawn: 0 }, [], false), null);
+});
+
+import { lotAhead } from '../src/facts.ts';
+import { isFailing } from '../src/desk.ts';
+
+test('seasonal buying ahead comes from the same weeks last year (B09 coffee lots, practice run 5)', () => {
+  const row = (week: number, out: number) => ({ week, receipts: 0, draws: 0, interest: 0, repayments: 0, returned: 0, payments_out: out });
+  const lastYear = [row(-51, 600), row(-50, 2484), row(-49, 2529), row(-48, 2574)];
+  const recent = [row(-2, 600), row(-1, 600), row(0, 600), row(1, 600)];
+  assert.equal(lotAhead(lastYear, recent, 1), Math.ceil((2529 - 600) * 1.1));   // weeks -50 and -49 are this year's 2 and 3
+  assert.equal(lotAhead([row(-51, 600)], recent, 1), 0);
+});
+
+test('failing needs two signs and one of them hard; using the limit or a dip alone is not failing', () => {
+  assert.equal(isFailing(['receipts down 52%', 'limit 99% used and drawn still rising']), false);
+  assert.equal(isFailing(['receipts down 52%', 'note: main customer slowing']), false);
+  assert.equal(isFailing(['receipts down 52%', '2 returned item(s) in the last 3 weeks']), true);
+  assert.equal(isFailing(['interest paid by drawing in 2 of the last 3 weeks', 'note: yard empty']), true);
 });

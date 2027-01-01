@@ -143,6 +143,7 @@ export function guard(state: BorrowerState[], prop: Proposal, rules: Rules): { f
   // 9. security
   const asked = [...new Set((prop.security ?? []).filter((id) => byId.has(id)))].filter((id) => {
     if (byId.get(id)!.secured) { notes.push({ borrower: id, rule: 'security', proposed: 'ask', final: 'skip', why: 'already registered' }); return false; }
+    if (!rules.harshAllowed.has(id)) { notes.push({ borrower: id, rule: 'security', proposed: 'ask', final: 'skip', why: 'not failing: a borrower asked for security may repay and leave (handbook)' }); return false; }
     return true;
   }).sort((x, y) => (rules.risk[y] ?? 0) - (rules.risk[x] ?? 0));
   const left = Math.max(0, rules.harshLeft ?? 2);

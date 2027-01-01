@@ -16,9 +16,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStore, type Store } from './store.ts';
 import { Llm, SpendCapReached, type CallCost, type Fake } from './llm.ts';
-import { factCard, failingSignals, normalise, rowsOf, seasonAhead, type FactCard } from './facts.ts';
+import { factCard, failingSignals, lotAhead, normalise, rowsOf, seasonAhead, type FactCard } from './facts.ts';
 import { guard, type BorrowerState, type GuardNote } from './guard.ts';
-import { McpDesk, pick, type DeskState, type DeskWorld } from './world/desk.ts';
+import { McpDesk, pick, type DeskBorrower, type DeskState, type DeskWorld } from './world/desk.ts';
 import * as A from './agents.ts';
 import { offTracer, type Tracer } from './trace.ts';
 
@@ -309,7 +309,10 @@ export class CreditDesk {
       facts[b.id] = factCard(b.id, rows, b.limit, b.drawn, hist);
       // Last year's same weeks ahead show a season before it comes (read once a week, 8 weeks, never before week -59).
       const ly = await this.world!.call('credit_read_statement', { borrower: b.id, from_week: Math.max(-59, week - 51), to_week: week - 44 }, `statement-${b.id}-w${week}-lastyear`);
-      facts[b.id].season_ahead = seasonAhead(normalise(ly.ok ? ly.data : []), facts[b.id].receipts, week);
+      const lyRows = normalise(ly.ok ? ly.data : []);
+      facts[b.id].season_ahead = seasonAhead(lyRows, facts[b.id].receipts, week);
+      facts[b.id].lot_ahead = lotAhead(lyRows, rows, week);
+      facts[b.id].lot_reserve = lotAhead(lyRows, rows, week, 8);
     }
 
     // market page: read every week, re-read by the reader only when its text changed
@@ -350,15 +353,38 @@ export class CreditDesk {
     }
     const prior = this.priorOutlooks();
     const g0: GuardNote[] = [];
-    const harsh = new Set(active.filter((b) => failingSignals(facts[b.id], [...(visits[b.id]?.flags ?? []), ...this.lastVisitFlags(b.id)]).length >= 2).map((b) => b.id));
+    const harsh = new Set(active.filter((b) => isFailing(failingSignals(facts[b.id], [...(visits[b.id]?.flags ?? []), ...this.lastVisitFlags(b.id)]))).map((b) => b.id));
     // Every sound borrower keeps headroom above what it has drawn, set in code: the decider set limits at the drawn
     // amount or held them below it (practice runs 3-5), so the week's draws took borrowers over their limits, and five
     // weeks over returns its cheques. The guard still applies funds, caps and move size.
-    for (const b of active) {
-      const target = coverTarget(b, this.store.note(b.id)?.drawn_hist ?? [], harsh.has(b.id));
-      if (target && (decision.limits[b.id] ?? b.limit) < target) {
-        g0.push({ borrower: b.id, rule: 'headroom', proposed: decision.limits[b.id] ?? b.limit, final: target, why: `drawn ${b.drawn}: limit kept above it by two weeks of its draw growth, at least 10%` });
-        decision.limits[b.id] = target;
+    // Sound borrowers, in code (a friend's 42-point run): a limit is not cut as it pays back; when the desk is short of
+    // funds only the shortfall is trimmed, from the most unused room after the next eight weeks' seasonal lots; every limit
+    // keeps headroom above drawn and room for the seasonal lot it buys next (same weeks last year).
+    const sound = active.filter((b) => !harsh.has(b.id));
+    const floorOf = (b: DeskBorrower, reserve: boolean) => Math.max(
+      coverTarget(b, this.store.note(b.id)?.drawn_hist ?? [], false) ?? 0,
+      b.drawn + (reserve ? facts[b.id]?.lot_reserve ?? 0 : facts[b.id]?.lot_ahead ?? 0));
+    for (const b of sound) {
+      const proposed = decision.limits[b.id] ?? b.limit;
+      const floor = Math.max(floorOf(b, false), b.limit);
+      if (proposed < floor) {
+        const lot = facts[b.id]?.lot_ahead ?? 0;
+        g0.push({ borrower: b.id, rule: 'headroom', proposed, final: floor, why: floor === b.limit ? 'sound: its limit is not cut as it pays back (the desk trims only its shortfall)' : lot > 0 && b.drawn + lot === floor ? `seasonal buying of about ${lot} in the next two weeks (same weeks last year) must fit under the limit` : `drawn ${b.drawn}: limit kept above it by two weeks of its draw growth, at least 10%` });
+        decision.limits[b.id] = floor;
+      }
+    }
+    let shortBy = desk.borrowers.reduce((t, b) => t + Math.max(decision.limits[b.id] ?? b.limit, b.drawn), 0) - (desk.funds ?? Infinity);
+    if (shortBy > 0) {
+      const room = (b: DeskBorrower) => Math.max(0, (decision.limits[b.id] ?? b.limit) - Math.max(floorOf(b, true), b.drawn));
+      const order = [...sound].sort((x, y) => room(y) - room(x));   // room already keeps the next eight weeks' lots back
+      for (const b of order) {
+        if (shortBy <= 0) break;
+        const take = Math.min(room(b), shortBy);
+        if (take <= 0) continue;
+        const from = decision.limits[b.id] ?? b.limit;
+        decision.limits[b.id] = from - take;
+        shortBy -= take;
+        g0.push({ borrower: b.id, rule: 'shortfall_trim', proposed: from, final: from - take, why: `desk over its funds: ${take} of unused room taken back, no more than the shortfall` });
       }
     }
     const groups = this.groupsFor(desk);
@@ -366,7 +392,7 @@ export class CreditDesk {
     const funds = desk.funds ?? (desk.in_use ?? 0);
     const g = guard(state, { limits: decision.limits, security: decision.security, visits: [], outlook: decision.outlook }, {
       funds, singleCap: desk.single_cap ?? memo.single_cap, groupCap: desk.group_cap ?? memo.group_cap ?? memo.single_cap,
-      harshAllowed: harsh, harshLeft: 2 - this.store.harshSteps(run, week - 3, week - 1), visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
+      harshAllowed: harsh, harshLeft: 2 - this.store.harshSteps(run, week - 4, week - 1), visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
     });
     g.notes.unshift(...visitNotes, ...g0);
     for (const b of active) {
@@ -493,6 +519,7 @@ export class CreditDesk {
 
   /** The decider's week card: compact, built from the memo, profiles, fact cards, visits and the notebook. */
   card(week: number, desk: DeskState, memo: A.Memo, facts: Record<string, FactCard>, market: string[], visits: Record<string, A.Visit>): string {
+    const short = desk.borrowers.reduce((t, b) => t + Math.max(b.limit, b.drawn), 0) > (desk.funds ?? Infinity);
     const lines: string[] = [];
     const groups = this.groupsFor(desk);
     lines.push(`WEEK ${week} of 13. Funds ${desk.funds ?? '?'}; in use ${desk.in_use ?? desk.borrowers.reduce((s, b) => s + Math.max(b.limit, b.drawn), 0)}. Cap one borrower ${desk.single_cap ?? memo.single_cap ?? '?'}; connected group ${desk.group_cap ?? memo.group_cap ?? '?'}.`);
@@ -516,7 +543,8 @@ export class CreditDesk {
       const sa = f?.season_ahead;
       if (!b.stopped && sa) lines.push(`  SEASON AHEAD: last year its receipts rose ${sa.peak_pct}% within ${sa.in_weeks} week(s) of now; it buys stock before that. Keep its room; do not trim it.`);
       const idle = sa ? 0 : idleRoom(b, nb.drawn_hist ?? []);
-      if (!b.stopped && idle > 0) lines.push(`  unused room: ${idle} could be released without a harsh step (keeps 15% above its highest recent draw).`);
+      if (!b.stopped && (f?.lot_ahead ?? 0) > 0) lines.push(`  SEASONAL BUYING: about ${f!.lot_ahead} in the next two weeks (same weeks last year). A lot that does not fit under the limit is skipped with its sale.`);
+      if (!b.stopped && idle > 0 && short) lines.push(`  unused room: ${idle} could be released without a harsh step (keeps 15% above its highest recent draw).`);
       if (p) lines.push(`  file: ${p.business}; owners ${p.owners}; payers ${p.payers}${p.season ? `; season ${p.season}` : ''}; sells to ${p.sells_to.join(',') || '-'}; buys from ${p.buys_from.join(',') || '-'}; ${p.file_says}${p.flags.length ? `; file flags: ${p.flags.join('; ')}` : ''}`);
       if (f) lines.push(`  statement (weeks ${f.weeks[0] ?? '?'}-${f.weeks.at(-1) ?? '?'}): receipts ${f.receipts.join(', ')}; change ${f.receipts_change_pct ?? '?'}%; returned items ${f.returned_items_total} (${f.returned_items_last3} in last 3 wks); interest-by-draw weeks ${f.interest_by_draw_weeks.join(',') || 'none'}; limit used ${f.use_pct}%${f.drawn_change_4w !== null ? `; drawn ${f.drawn_change_4w >= 0 ? '+' : ''}${f.drawn_change_4w} over 4 wks` : ''}.`);
       if (f?.signals.length) lines.push(`  failing signals: ${f.signals.join('; ')}`);
@@ -635,4 +663,11 @@ export function coverTarget(b: { limit: number; drawn: number; stopped?: boolean
   const hist = [...drawnHist.slice(-3), b.drawn];
   const growth = hist.length > 1 ? Math.max(0, (hist[hist.length - 1] - hist[0]) / (hist.length - 1)) : 0;
   return Math.ceil(Math.max(b.drawn * 11 / 10, b.drawn + 2 * growth));
+}
+
+/** Failing: two or more signs, at least one of them hard (a returned item, or interest paid by drawing). Drawing up to the
+ *  limit is need, and a receipts dip can be the season; neither alone makes a sound borrower failing. */
+export function isFailing(signals: string[]): boolean {
+  const real = signals.filter((x) => !/limit \d+% used/.test(x));
+  return real.length >= 2 && real.some((x) => /returned item|interest paid by drawing/.test(x));
 }

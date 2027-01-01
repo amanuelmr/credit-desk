@@ -9,6 +9,10 @@ export type FactCard = {
   id: string;
   /** Last year, the next eight weeks: the highest weekly receipts against this year's recent average, and in how many weeks. */
   season_ahead?: { peak_pct: number; in_weeks: number } | null;
+  /** Room the next two weeks' seasonal buying needs above normal spending, from the same weeks last year. */
+  lot_ahead?: number;
+  /** The same over the next eight weeks: room kept back from trims. */
+  lot_reserve?: number;
   weeks: number[];
   receipts: number[];
   receipts_early_avg: number | null;   // first half of the weeks seen
@@ -132,4 +136,19 @@ export function seasonAhead(lastYearAhead: WeekRow[], recent: number[], weekNow:
   const top = lastYearAhead.reduce((m, r) => (r.receipts > m.receipts ? r : m), lastYearAhead[0]);
   const pct = Math.round((top.receipts / base - 1) * 100);
   return pct >= 40 ? { peak_pct: pct, in_weeks: top.week + 52 - weekNow } : null;
+}
+
+/**
+ * Seasonal buying in the next two weeks, from the same weeks last year: the most spent in one of those weeks above the
+ * borrower's normal weekly spending now, with 10% for prices. Coffee and oil come in whole lots, and a lot that does
+ * not fit under the limit is skipped with its sale (handbook); B09's coffee lots in practice run 5 were all skipped.
+ */
+export function lotAhead(lastYear: WeekRow[], recent: WeekRow[], weekNow: number, horizon = 2): number {
+  const next = lastYear.filter((r) => r.week >= weekNow - 51 && r.week <= weekNow - 52 + horizon);
+  if (!next.length) return 0;
+  const tail = recent.slice(-4);
+  const base = tail.length ? tail.reduce((a, r) => a + r.payments_out, 0) / tail.length : 0;
+  const peak = Math.max(...next.map((r) => r.payments_out));
+  const lot = Math.ceil((peak - base) * 1.1);
+  return lot >= 250 ? lot : 0;   // below that it is week-to-week noise, not a season
 }
