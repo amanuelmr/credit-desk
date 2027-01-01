@@ -19,9 +19,18 @@ test('a harsh step without two failing signals is lifted to the drawn amount', (
   assert.equal(notes[0].rule, 'harsh_step');
 });
 
-test('a harsh step on a borrower marked failing goes through', () => {
-  const { final } = guard(base, { limits: { ...keep, B01: 4000 }, security: [], visits: [], outlook: {} }, rules({ harshAllowed: new Set(['B01']) }));
-  assert.equal(final.limits.B01, 4000);
+test('a failing borrower is held at drawn: no cut under it, no new money (tutor, 2027-01-01)', () => {
+  const cut = guard(base, { limits: { ...keep, B01: 4000 }, security: [], visits: [], outlook: {} }, rules({ harshAllowed: new Set(['B01']) }));
+  assert.equal(cut.final.limits.B01, 6200);
+  const raise = guard(base, { limits: { ...keep, B01: 7000 }, security: [], visits: [], outlook: {} }, rules({ harshAllowed: new Set(['B01']) }));
+  assert.equal(raise.final.limits.B01, 6200);
+});
+
+test('security asks stop at the harsh steps left in the four weeks, riskiest first', () => {
+  const { final, notes } = guard(base, { limits: keep, security: ['B01', 'B10'], visits: [], outlook: {} }, rules({ harshLeft: 1, risk: { B01: 30, B10: 70 } }));
+  assert.deepEqual(final.security, ['B10']);
+  assert.ok(notes.some((n) => n.rule === 'harsh_count' && n.borrower === 'B01'));
+  assert.deepEqual(guard(base, { limits: keep, security: ['B01'], visits: [], outlook: {} }, rules({ harshLeft: 0 })).final.security, []);
 });
 
 test('the Kebena example: 5,400 is not harsh, 5,100 is', () => {

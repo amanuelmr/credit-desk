@@ -32,7 +32,7 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
   const by = (id: string, rule: string) => w1.guard.find((n: any) => n.borrower === id && n.rule === rule);
   assert.ok(by('B02', 'headroom'), 'B02 kept headroom');
   assert.equal(w1.final.limits.B02, 3850);
-  assert.equal(w1.final.limits.B01, 3000);
+  assert.equal(w1.final.limits.B01, 6200);   // failing: held at drawn, not cut under it
   assert.ok(w1.harsh_allowed.includes('B01'));
   assert.ok(by('B04', 'move_size'));
   assert.ok(by('B04', 'group_cap'));
@@ -67,6 +67,7 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
   await desk.idle();
   const out = JSON.parse(readFileSync(join(dataDir, 'runs', 'run-1', 'outcome.json'), 'utf8'));
   assert.deepEqual(out.stopped, ['B01']);
+  assert.deepEqual(out.stopped_in, { B01: 'after week 13, before the valuation' });
   assert.ok(out.brier['2'] < 0.02, JSON.stringify(out.brier));
 
   // the runs/ report carries each week's decisions, the guard's corrections and the outlooks beside the outcome

@@ -134,6 +134,10 @@ export function openStore(path: string) {
       const r: any = db.prepare('SELECT ok, result FROM actions WHERE key = ?').get(key);
       return r ? { ok: !!r.ok, result: p(r.result) } : null;
     },
+    /** Harsh steps taken (security asks that went through) in weeks from..to of a run. */
+    harshSteps(runPrefix: string, from: number, to: number): number {
+      return (db.prepare("SELECT COUNT(*) AS n FROM actions WHERE kind = 'security' AND ok = 1 AND key LIKE ? AND week BETWEEN ? AND ?").get(`${runPrefix}:%`, from, to) as any).n;
+    },
     putAction(a: { key: string; kind: string; borrower: string | null; week: number; args: any; result: any; ok: boolean }) {
       db.prepare('INSERT OR REPLACE INTO actions (key, kind, borrower, week, args, result, ok, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(a.key, a.kind, a.borrower, a.week, j(a.args), j(a.result), a.ok ? 1 : 0, now());

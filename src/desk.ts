@@ -274,6 +274,7 @@ export class CreditDesk {
       if (!this.store.get('memo') || desk.borrowers.some((b) => !this.store.get(`profile.${b.id}`))) await this.onboard(desk);
       const week = desk.week ?? Number(pick(payload, 'week', 'desk_week')) ?? 0;
       if (!week) return { summary: 'no week on the desk' };
+      this.noteStopped(desk, week);
       if (!this.store.claimWeek(week)) return { summary: `week ${week} already worked` };
       try {
         return await this.traced(`week-${String(week).padStart(2, '0')}`, () => this.weekCycle(week, desk, vnow));
@@ -365,7 +366,7 @@ export class CreditDesk {
     const funds = desk.funds ?? (desk.in_use ?? 0);
     const g = guard(state, { limits: decision.limits, security: decision.security, visits: [], outlook: decision.outlook }, {
       funds, singleCap: desk.single_cap ?? memo.single_cap, groupCap: desk.group_cap ?? memo.group_cap ?? memo.single_cap,
-      harshAllowed: harsh, visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
+      harshAllowed: harsh, harshLeft: 2 - this.store.harshSteps(run, week - 3, week - 1), visitsLeft: 0, risk: decision.outlook, priorOutlook: prior,
     });
     g.notes.unshift(...visitNotes, ...g0);
     for (const b of active) {
@@ -530,8 +531,20 @@ export class CreditDesk {
   }
 
   // ------------------------------------------------------------------ the end of the quarter
+  /** The week each borrower first shows as stopped: a desk read at the opening of week N means it stopped in week N-1. */
+  private noteStopped(desk: DeskState, week: number | null) {
+    const seen = this.store.get<Record<string, number | null>>('stopped.seen') ?? {};
+    let changed = false;
+    for (const b of desk.borrowers) if (b.stopped && !(b.id in seen)) { seen[b.id] = week; changed = true; }
+    if (changed) this.store.set('stopped.seen', seen);
+    return seen;
+  }
+
   private async outcome(desk: DeskState, vnow: string | null) {
     const stopped = desk.borrowers.filter((b) => b.stopped).map((b) => b.id);
+    const seen = this.noteStopped(desk, null);
+    // null: first seen stopped on the valuation read, so it stopped after week 13, before the valuation
+    const stoppedIn = Object.fromEntries(stopped.map((id) => [id, seen[id] == null ? 'after week 13, before the valuation' : `week ${Math.max(1, seen[id]! - 1)}`]));
     const filed = this.store.get<Record<string, any>>('outlooks.filed') ?? {};
     const brier: Record<string, number> = {};
     for (const [w, f] of Object.entries(filed)) {
@@ -541,12 +554,13 @@ export class CreditDesk {
     for (const [w, b] of Object.entries(brier)) this.tracer.score(`brier_week_${w}`, b, 'NUMERIC', 'outlooks filed for this week against who stopped trading (lower is better)');
     this.tracer.score('stopped_trading', stopped.length, 'NUMERIC', stopped.join(', '));
     const traceId = this.tracer.currentTraceId();
-    const out = { vnow, stopped, trace: { id: traceId, url: await this.tracer.url(traceId) }, borrowers: desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, stopped: b.stopped, outlooks: Object.fromEntries(Object.entries(filed).map(([w, f]) => [w, f.outlook?.[b.id]])) })), brier, raw: desk.raw, spend_usd: +this.llm.totalSpend().toFixed(4) };
+    const out = { vnow, stopped, stopped_in: stoppedIn, trace: { id: traceId, url: await this.tracer.url(traceId) }, borrowers: desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, stopped: b.stopped, outlooks: Object.fromEntries(Object.entries(filed).map(([w, f]) => [w, f.outlook?.[b.id]])) })), brier, raw: desk.raw, spend_usd: +this.llm.totalSpend().toFixed(4) };
     this.store.set('outcome', out);
     mkdirSync(this.runDir(), { recursive: true });
     writeFileSync(join(this.runDir(), 'outcome.json'), JSON.stringify(out, null, 2));
-    this.log('quarter.valued', { stopped, brier });
-    return { summary: `quarter valued: stopped ${stopped.join(',') || 'none'}; Brier ${JSON.stringify(brier)}` };
+    this.log('quarter.valued', { stopped, stopped_in: stoppedIn, brier });
+    const who = stopped.map((id) => `${id} (${stoppedIn[id]})`).join(', ') || 'none';
+    return { summary: `quarter valued. Stopped trading: ${who}. Still trading: ${desk.borrowers.filter((b) => !b.stopped).map((b) => b.id).join(', ') || 'none'}. Outlook Brier by filing week ${JSON.stringify(brier)}` };
   }
 }
 

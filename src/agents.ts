@@ -106,18 +106,19 @@ Policy (CREDIT_POLICY.md):
 2. When funds are short, new money goes first to borrowers whose receipts are steady or rising and whose payers are confirmed,
    in steps no bigger than two weeks of their needs. A borrower paying its interest by drawing more gets no new money
    (that is how banks keep failing businesses alive).
-3. Cutting below the drawn amount forces repayment now; do it only with two or more independent failing signs.
-   Otherwise hold the limit at the drawn amount, ask for security and send the officer.
+3. Never cut a limit below the drawn amount: that is a harsh step. A failing borrower gets no new money: hold its limit
+   at the drawn amount and send the officer.
 4. Borrowers sell to and owe each other. When one stops trading, raise the outlook of those it owed or bought from,
    visit them, but do not cut them: cutting spreads the failure (Kiyotaki and Moore).
-5. Ask for security when your outlook for a borrower reaches 40 and it is not yet secured.
+5. Asking for security is a harsh step too. After the second harsh step in any four weeks head office trims the desk's
+   funds, so ask only for the riskiest unsecured borrower, when your outlook for it reaches 60.
 6. Outlook = probability (0-100) the borrower stops trading before the valuation; scored by squared error. Use the closed
    files' base rate: clean borrowers 2-8, one warning sign 15-30, two signs 40-65, three or more or already failing 75-97.
 7. Code checks every limit after you (funds, the central bank's cap for one borrower and for a connected group, move size,
    harsh steps). Stay inside them; anything outside is trimmed.
 8. A borrower drawn above its limit has its cheques returned and stops trading after five weeks over. If it is sound
    (receipts steady or rising, no failing sign), raise its limit to cover what it has drawn plus about two weeks of needs.
-   If it is failing, do not chase it: hold, ask for security, and raise the outlook.
+   Do it in time: compare drawn with the limit every week. If it is failing, do not chase it: hold at drawn and raise the outlook.
 9. While total limits exceed the funds, no limit can be raised. Make room first: lower the limits of borrowers with unused
    room (the card shows it) to no less than 115% of their highest recent draw. That is not a harsh step, because it stays
    above what they have drawn. Then give the room to sound borrowers that need it. Never trim a borrower marked SEASON AHEAD.

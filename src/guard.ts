@@ -4,7 +4,7 @@
 //
 //   1. shape       unknown borrowers dropped; a missing or non-number limit keeps the old limit; whole birr
 //   2. stopped     a borrower that has stopped trading gets no raise
-//   3. harsh step  a limit below the drawn amount AND more than 3% under the old limit is allowed only for a
+//   3. harsh step  a limit below the drawn amount AND more than 3% under the old limit is never set (was: allowed for a
 //                  borrower the evidence marks as failing (2+ independent signals, see facts.ts);
 //                  otherwise it is lifted to min(old limit, drawn)
 //   4. move size   one week's raise is at most max(40% of the old limit, 1,000)
@@ -20,7 +20,9 @@ export type Rules = {
   funds: number;
   singleCap: number | null;
   groupCap: number | null;
-  harshAllowed: Set<string>;
+  harshAllowed: Set<string>;               // failing borrowers: held at drawn, no new money
+  /** Harsh steps (security asks) still allowed this week: at most two in any four weeks, or head office trims funds. */
+  harshLeft?: number;
   visitsLeft: number;
   risk: Record<string, number>;           // outlook-like 0-100, used to trim raises riskiest first
   priorOutlook: Record<string, number>;
@@ -49,11 +51,16 @@ export function guard(state: BorrowerState[], prop: Proposal, rules: Rules): { f
     // 2. stopped
     if (b.stopped && v > b.limit) { notes.push({ borrower: b.id, rule: 'stopped', proposed: v, final: b.limit, why: 'stopped trading: no raise' }); v = b.limit; }
 
-    // 3. harsh step
-    if (isHarsh(b.limit, b.drawn, v) && !rules.harshAllowed.has(b.id)) {
+    // 3. harsh step: no limit is cut under drawn (tutor, 2027-01-01: a failing borrower is held at drawn, not cut under it)
+    if (isHarsh(b.limit, b.drawn, v)) {
       const lifted = Math.min(b.limit, b.drawn);
-      notes.push({ borrower: b.id, rule: 'harsh_step', proposed: v, final: lifted, why: `below drawn ${b.drawn} and >3% under ${b.limit} without two failing signals` });
+      notes.push({ borrower: b.id, rule: 'harsh_step', proposed: v, final: lifted, why: `below drawn ${b.drawn} and >3% under ${b.limit}: a cut under drawn is a harsh step` });
       v = lifted;
+    }
+    // 3b. failing: no new money, the limit held at drawn
+    if (rules.harshAllowed.has(b.id) && !b.stopped && b.drawn > 0 && v !== b.drawn) {
+      notes.push({ borrower: b.id, rule: 'failing_hold', proposed: v, final: b.drawn, why: 'failing: no new money; limit held at drawn' });
+      v = b.drawn;
     }
 
     // 4. move size
@@ -134,10 +141,13 @@ export function guard(state: BorrowerState[], prop: Proposal, rules: Rules): { f
   if (visits.length > rules.visitsLeft) notes.push({ borrower: visits.slice(rules.visitsLeft).join(','), rule: 'visits', proposed: visits.length, final: rules.visitsLeft, why: 'two visits a week' });
 
   // 9. security
-  const security = [...new Set((prop.security ?? []).filter((id) => byId.has(id)))].filter((id) => {
+  const asked = [...new Set((prop.security ?? []).filter((id) => byId.has(id)))].filter((id) => {
     if (byId.get(id)!.secured) { notes.push({ borrower: id, rule: 'security', proposed: 'ask', final: 'skip', why: 'already registered' }); return false; }
     return true;
-  });
+  }).sort((x, y) => (rules.risk[y] ?? 0) - (rules.risk[x] ?? 0));
+  const left = Math.max(0, rules.harshLeft ?? 2);
+  const security = asked.slice(0, left);
+  for (const id of asked.slice(left)) notes.push({ borrower: id, rule: 'harsh_count', proposed: 'ask', final: 'skip', why: `security is a harsh step; ${left} left in these four weeks (more trims the funds)` });
 
   // 10. outlooks
   const outlook: Record<string, number> = {};
