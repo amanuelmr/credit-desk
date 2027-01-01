@@ -209,3 +209,15 @@ test('the stake orders raises when funds are short: the smallest stake is trimme
     rules({ funds: 11000, stake: { B01: 9000, B10: 5500 } }));
   assert.deepEqual([final.limits.B01, final.limits.B10], [6000, 5000]);
 });
+
+import { decisiveSigns } from '../src/facts.ts';
+
+test('round-tripping with one company and cash to head office are decisive (closed files 5 and 3, practice run 7)', () => {
+  const trip = ['-3|in|Dawit and Family Trading|706', '-3|out|Dawit and Family Trading|687', '-2|in|Dawit and Family Trading|717', '-2|out|Dawit and Family Trading|708',
+    '-1|in|Dawit and Family Trading|720', '-1|out|Dawit and Family Trading|735', '-1|in|Merkato Retailers|249', '-1|out|Goods for resale|646'];
+  assert.match(decisiveSigns(trip)[0], /same sums in and out with Dawit and Family Trading in 3 weeks/);
+  assert.equal(isFailing(decisiveSigns(trip)), true);
+  const cash = ['2|out|Desta Enterprise|519', '2|out|Cash withdrawals, head office|481'];
+  assert.match(decisiveSigns(cash)[0], /cash sent to head office in week 2/);
+  assert.deepEqual(decisiveSigns(['1|in|Merkato Retailers|239', '1|out|Goods for resale|599']), []);
+});

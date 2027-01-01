@@ -152,3 +152,24 @@ export function lotAhead(lastYear: WeekRow[], recent: WeekRow[], weekNow: number
   const lot = Math.ceil((peak - base) * 1.1);
   return lot >= 250 ? lot : 0;   // below that it is week-to-week noise, not a season
 }
+
+/**
+ * Signs in the raw statement rows that settle a borrower on their own:
+ * - the same sums going in and out with one company, week after week (closed file 5: matching sums in and out, stopped);
+ * - cash sent to head office (closed file 3: cash withdrawn at head office after new money, stopped).
+ */
+export function decisiveSigns(raw: unknown[]): string[] {
+  const rows = raw.filter((r): r is string => typeof r === 'string').map((r) => r.split('|').map((x) => x.trim()))
+    .filter((p) => p.length >= 4).map((p) => ({ week: Number(p[0]), dir: p[1].toLowerCase(), who: p.slice(2, -1).join('|'), amt: Number(p[p.length - 1]) }));
+  const signs: string[] = [];
+  const pairs = new Map<string, Set<number>>();
+  for (const a of rows) {
+    if (a.dir !== 'in' || !(a.amt > 0)) continue;
+    const back = rows.find((b) => b.dir === 'out' && b.week === a.week && b.who === a.who && Math.abs(b.amt - a.amt) <= 0.1 * Math.max(a.amt, b.amt));
+    if (back) pairs.set(a.who, (pairs.get(a.who) ?? new Set()).add(a.week));
+  }
+  for (const [who, weeks] of pairs) if (weeks.size >= 3) signs.push(`same sums in and out with ${who} in ${weeks.size} weeks (closed file 5)`);
+  const cash = rows.filter((r) => r.dir === 'out' && /head office|cash withdraw/i.test(r.who));
+  if (cash.length) signs.push(`cash sent to head office in week ${cash.map((r) => r.week).join(', ')} (closed file 3)`);
+  return signs;
+}

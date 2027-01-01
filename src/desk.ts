@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStore, type Store } from './store.ts';
 import { Llm, SpendCapReached, type CallCost, type Fake } from './llm.ts';
-import { factCard, failingSignals, lotAhead, normalise, rowsOf, seasonAhead, type FactCard } from './facts.ts';
+import { decisiveSigns, factCard, failingSignals, lotAhead, normalise, rowsOf, seasonAhead, type FactCard } from './facts.ts';
 import { guard, type BorrowerState, type GuardNote } from './guard.ts';
 import { McpDesk, pick, type DeskBorrower, type DeskState, type DeskWorld } from './world/desk.ts';
 import * as A from './agents.ts';
@@ -308,6 +308,8 @@ export class CreditDesk {
       const nb = this.store.note(b.id) ?? {};
       const hist: number[] = [...(nb.drawn_hist ?? []), b.drawn].slice(-8);
       facts[b.id] = factCard(b.id, rows, b.limit, b.drawn, hist);
+      const decisive = decisiveSigns([...rowsOf(before?.ok ? before.data : []), ...rowsOf(r.ok ? r.data : [])]);
+      if (decisive.length) facts[b.id].signals = [...decisive, ...facts[b.id].signals];
       // Last year's same weeks ahead show a season before it comes (read once a week, 8 weeks, never before week -59).
       const ly = await this.world!.call('credit_read_statement', { borrower: b.id, from_week: Math.max(-59, week - 51), to_week: week - 44 }, `statement-${b.id}-w${week}-lastyear`);
       const lyRows = normalise(ly.ok ? ly.data : []);
@@ -367,8 +369,11 @@ export class CreditDesk {
     // is kept only where the worth makes it count (practice runs 5-7: the big accounts stopped while a coffee exporter
     // worth 499 kept its room).
     const lotCounts = (id: string) => (file(id)?.worth ?? Infinity) >= 1500;
+    // Steady: no season coming (in receipts or in lots) and no ask. When the desk is short these give room first, down
+    // to just above drawn (a 56-point run: metal works and steel trimmed to ~2% over drawn; seasonal buyers held).
+    const steady = (b: DeskBorrower) => !facts[b.id]?.season_ahead && !(facts[b.id]?.lot_reserve ?? 0) && !(file(b.id)?.ask ?? 0);
     const floorOf = (b: DeskBorrower, reserve: boolean) => Math.max(
-      coverTarget(b, this.store.note(b.id)?.drawn_hist ?? [], false) ?? 0,
+      coverTarget(b, this.store.note(b.id)?.drawn_hist ?? [], false, steady(b) ? 1.02 : 1.1) ?? 0,
       b.drawn + (!lotCounts(b.id) ? 0 : reserve ? facts[b.id]?.lot_reserve ?? 0 : facts[b.id]?.lot_ahead ?? 0),
       expansionStep(file(b.id), week));
     for (const b of sound) {
@@ -383,7 +388,8 @@ export class CreditDesk {
     let shortBy = desk.borrowers.reduce((t, b) => t + Math.max(decision.limits[b.id] ?? b.limit, b.drawn), 0) - (desk.funds ?? Infinity);
     if (shortBy > 0) {
       const room = (b: DeskBorrower) => Math.max(0, (decision.limits[b.id] ?? b.limit) - Math.max(floorOf(b, true), b.drawn));
-      const order = [...sound].sort((x, y) => room(y) - room(x));   // room already keeps the next eight weeks' lots back
+      // steady borrowers first; a borrower with a season ahead last, and only beyond its lots' room
+      const order = [...sound].sort((x, y) => Number(!steady(x)) - Number(!steady(y)) || Number(!!facts[x.id]?.season_ahead) - Number(!!facts[y.id]?.season_ahead) || room(y) - room(x));
       for (const b of order) {
         if (shortBy <= 0) break;
         const take = Math.min(room(b), shortBy);
@@ -666,16 +672,17 @@ export function outlookFloor(weeksOver: number, over: boolean): number {
 }
 
 /** The least limit for a sound borrower: drawn plus two weeks of its recent draw growth, at least 10% above drawn. Null when it is failing, stopped or gone. */
-export function coverTarget(b: { limit: number; drawn: number; stopped?: boolean; left?: boolean }, drawnHist: number[], failing: boolean): number | null {
+export function coverTarget(b: { limit: number; drawn: number; stopped?: boolean; left?: boolean }, drawnHist: number[], failing: boolean, minRatio = 1.1): number | null {
   if (failing || b.stopped || b.left || b.drawn <= 0) return null;
   const hist = [...drawnHist.slice(-3), b.drawn];
   const growth = hist.length > 1 ? Math.max(0, (hist[hist.length - 1] - hist[0]) / (hist.length - 1)) : 0;
-  return Math.ceil(Math.max(b.drawn * 11 / 10, b.drawn + 2 * growth));
+  return Math.ceil(Math.max(Math.round(b.drawn * minRatio * 100) / 100, b.drawn + 2 * growth));
 }
 
 /** Failing: two or more signs, at least one of them hard (a returned item, or interest paid by drawing). Drawing up to the
  *  limit is need, and a receipts dip can be the season; neither alone makes a sound borrower failing. */
 export function isFailing(signals: string[]): boolean {
+  if (signals.some((x) => /closed file [35]\)/.test(x))) return true;   // round-tripping or cash to head office settle it alone
   const real = signals.filter((x) => !/limit \d+% used/.test(x));
   return real.length >= 2 && real.some((x) => /returned item|interest paid by drawing/.test(x));
 }
