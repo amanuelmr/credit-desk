@@ -60,9 +60,11 @@ export function guard(state: BorrowerState[], prop: Proposal, rules: Rules): { f
       v = lifted;
     }
     // 3b. failing: no new money, the limit held at drawn
-    if (rules.harshAllowed.has(b.id) && !b.stopped && b.drawn > 0 && v !== b.drawn) {
-      notes.push({ borrower: b.id, rule: 'failing_hold', proposed: v, final: b.drawn, why: 'failing: no new money; limit held at drawn' });
-      v = b.drawn;
+    // never raised, even to what it has drawn: following its draws up is new money (practice run 8, weeks 4-5)
+    const held = Math.min(b.limit, b.drawn);
+    if (rules.harshAllowed.has(b.id) && !b.stopped && b.drawn > 0 && v !== held) {
+      notes.push({ borrower: b.id, rule: 'failing_hold', proposed: v, final: held, why: 'failing: no new money; limit held, at drawn at most' });
+      v = held;
     }
 
     // 4. move size

@@ -181,7 +181,7 @@ test('seasonal buying ahead comes from the same weeks last year (B09 coffee lots
   const row = (week: number, out: number) => ({ week, receipts: 0, draws: 0, interest: 0, repayments: 0, returned: 0, payments_out: out });
   const lastYear = [row(-51, 600), row(-50, 2484), row(-49, 2529), row(-48, 2574)];
   const recent = [row(-2, 600), row(-1, 600), row(0, 600), row(1, 600)];
-  assert.equal(lotAhead(lastYear, recent, 1), Math.ceil((2529 - 600) * 1.1));   // weeks -50 and -49 are this year's 2 and 3
+  assert.equal(lotAhead(lastYear, recent, 1), Math.ceil(((2484 - 600) + (2529 - 600)) * 1.1));   // weeks -50 and -49 (this year 2 and 3) build up
   assert.equal(lotAhead([row(-51, 600)], recent, 1), 0);
 });
 

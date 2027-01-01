@@ -144,12 +144,17 @@ export function seasonAhead(lastYearAhead: WeekRow[], recent: number[], weekNow:
  * not fit under the limit is skipped with its sale (handbook); B09's coffee lots in practice run 5 were all skipped.
  */
 export function lotAhead(lastYear: WeekRow[], recent: WeekRow[], weekNow: number, horizon = 2): number {
-  const next = lastYear.filter((r) => r.week >= weekNow - 51 && r.week <= weekNow - 52 + horizon);
+  const next = lastYear.filter((r) => r.week >= weekNow - 51 && r.week <= weekNow - 52 + horizon).sort((a, b) => a.week - b.week);
   if (!next.length) return 0;
   const tail = recent.slice(-4);
-  const base = tail.length ? tail.reduce((a, r) => a + r.payments_out, 0) / tail.length : 0;
-  const peak = Math.max(...next.map((r) => r.payments_out));
-  const lot = Math.ceil((peak - base) * 1.1);
+  const baseOut = tail.length ? tail.reduce((a, r) => a + r.payments_out, 0) / tail.length : 0;
+  const baseIn = tail.length ? tail.reduce((a, r) => a + r.receipts, 0) / tail.length : 0;
+  // A season's buying builds up over weeks before its money comes in (school supplies drew 2179, 3550, 4924 in run 4;
+  // coffee buys a lot a week for six weeks): the room it needs is the peak of the running extra spending net of
+  // extra receipts, not one week's lot.
+  let run = 0; let peak = 0;
+  for (const r of next) { run = Math.max(0, run + (r.payments_out - baseOut) - Math.max(0, r.receipts - baseIn)); peak = Math.max(peak, run); }
+  const lot = Math.ceil(peak * 1.1);
   return lot >= 250 ? lot : 0;   // below that it is week-to-week noise, not a season
 }
 
