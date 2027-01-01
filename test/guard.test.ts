@@ -41,9 +41,9 @@ test('the Kebena example: 5,400 is not harsh, 5,100 is', () => {
   assert.equal(guard(s, { limits: { B04: 5100 }, security: [], visits: [], outlook: {} }, rules()).final.limits.B04, 5200);
 });
 
-test('one week raise is capped at 40% of the old limit or 1,000', () => {
-  const { final, notes } = guard(base, { limits: { ...keep, B04: 9300 }, security: [], visits: [], outlook: {} }, rules());
-  assert.equal(final.limits.B04, 4800 + 1920);
+test('a runaway raise is capped at twice the old limit on top of it', () => {
+  const { final, notes } = guard(base, { limits: { ...keep, B04: 93000 }, security: [], visits: [], outlook: {} }, rules({ funds: 1e6, singleCap: 1e6, groupCap: 1e6 }));
+  assert.equal(final.limits.B04, 4800 + 9600);
   assert.ok(notes.some((n) => n.rule === 'move_size'));
 });
 

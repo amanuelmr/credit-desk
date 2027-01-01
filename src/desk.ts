@@ -16,7 +16,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStore, type Store } from './store.ts';
 import { Llm, SpendCapReached, type CallCost, type Fake } from './llm.ts';
-import { decisiveSigns, factCard, failingSignals, lotAhead, normalise, rowsOf, seasonAhead, type FactCard } from './facts.ts';
+import { advancePaid, confirmedBy, decisiveSigns, factCard, fadingCustomers, failingSignals, lotAhead, mainCustomerFading, mainCustomerGone, paysTo, normalise, rowsOf, seasonAhead, shrinking, tillsClosed, type FactCard } from './facts.ts';
+import { allocate, type Need } from './allocate.ts';
 import { guard, type BorrowerState, type GuardNote } from './guard.ts';
 import { McpDesk, pick, type DeskBorrower, type DeskState, type DeskWorld } from './world/desk.ts';
 import * as A from './agents.ts';
@@ -299,6 +300,12 @@ export class CreditDesk {
 
     // statements -> fact cards (code)
     const facts: Record<string, FactCard> = {};
+    const fading: Record<string, string[]> = {};
+    const mainFading: Record<string, boolean> = {};
+    const mainGone: Record<string, boolean> = {};
+    const wholeLots: Record<string, boolean> = {};
+    const flow: Record<string, number> = {};
+    const pays: Record<string, string[]> = {};
     for (const b of active) {
       // The desk serves 1 to 8 weeks a call, and the quarter's weeks (1 on) apart from the year before.
       const before = week < 8 ? await this.world!.call('credit_read_statement', { borrower: b.id, from_week: week - 8, to_week: 0 }, `statement-${b.id}-w${week}-before`) : null;
@@ -308,14 +315,28 @@ export class CreditDesk {
       const nb = this.store.note(b.id) ?? {};
       const hist: number[] = [...(nb.drawn_hist ?? []), b.drawn].slice(-8);
       facts[b.id] = factCard(b.id, rows, b.limit, b.drawn, hist);
-      const decisive = decisiveSigns([...rowsOf(before?.ok ? before.data : []), ...rowsOf(r.ok ? r.data : [])]);
+      const raw = [...rowsOf(before?.ok ? before.data : []), ...rowsOf(r.ok ? r.data : [])];
+      const decisive = decisiveSigns(raw);
+      pays[b.id] = paysTo(raw);
+      wholeLots[b.id] = pays[b.id].some((x) => /import/i.test(x));   // crude oil is bought in whole lots every week (handbook)
+      flow[b.id] = rows.slice(-4).reduce((t, x) => t + x.payments_out - x.receipts, 0) / Math.max(1, rows.slice(-4).length);
+      if (advancePaid(raw, week)) this.store.set(`confirmed.${b.id}`, true);
       if (decisive.length) facts[b.id].signals = [...decisive, ...facts[b.id].signals];
       // Last year's same weeks ahead show a season before it comes (read once a week, 8 weeks, never before week -59).
-      const ly = await this.world!.call('credit_read_statement', { borrower: b.id, from_week: Math.max(-59, week - 51), to_week: week - 44 }, `statement-${b.id}-w${week}-lastyear`);
+      const ly = await this.world!.call('credit_read_statement', { borrower: b.id, from_week: Math.max(-59, week - 52), to_week: week - 45 }, `statement-${b.id}-w${week}-lastyear`);
       const lyRows = normalise(ly.ok ? ly.data : []);
+      fading[b.id] = fadingCustomers(raw, rowsOf(ly.ok ? ly.data : []), week);
+      // Judged in the first weeks only: later its sales can fall because its own suppliers wait to be paid (practice run 9, week 10).
+      if (week <= 6 && shrinking(raw, rowsOf(ly.ok ? ly.data : []), week)) this.store.set(`shrinking.${b.id}`, true);
+      mainFading[b.id] = mainCustomerFading(fading[b.id], rowsOf(ly.ok ? ly.data : []));
+      mainGone[b.id] = mainCustomerGone(raw, week);
+      if (fading[b.id].length) facts[b.id].fading = fading[b.id];
       facts[b.id].season_ahead = seasonAhead(lyRows, facts[b.id].receipts, week);
-      facts[b.id].lot_ahead = lotAhead(lyRows, rows, week);
-      facts[b.id].lot_reserve = lotAhead(lyRows, rows, week, 8);
+      // This week's buying and next week's: a limit set this week is what this week's lot has to fit under.
+      facts[b.id].lot_ahead = lotAhead(lyRows, rows, week - 1);
+      facts[b.id].lot_month = lotAhead(lyRows, rows, week - 1, 4);
+      facts[b.id].lot_one = lotAhead(lyRows, rows, week - 1, 1);
+      facts[b.id].lot_reserve = lotAhead(lyRows, rows, week - 1, 8);
     }
 
     // market page: read every week, re-read by the reader only when its text changed
@@ -333,13 +354,20 @@ export class CreditDesk {
     let card = this.card(week, desk, memo, facts, marketNotes, {});
     let triage: { visits: string[]; why: Record<string, string> } = { visits: [], why: {} };
     try { triage = await A.triage(this.llm, run, week, card, visitsLeft); } catch (e) { this.log('triage.failed', { error: (e as Error).message }); }
-    const asked = [...new Set(triage.visits.filter((id) => active.some((b) => b.id === id)))];
+    // The file leaves some asks hanging on a paper the officer can see (a countersigned certificate, a buyer's advance):
+    // those are checked first, before the desk lends on them.
+    const unchecked = active.filter((b) => /until its main customer pays|coffee season/i.test(this.store.get<FileFacts>(`file.${b.id}`)?.notes ?? '') && typeof this.store.get(`confirmed.${b.id}`) !== 'boolean')
+      .sort((x, y) => Number(/coffee/i.test(this.store.get<FileFacts>(`file.${x.id}`)?.notes ?? '')) - Number(/coffee/i.test(this.store.get<FileFacts>(`file.${y.id}`)?.notes ?? ''))).map((b) => b.id);
+    const asked = [...new Set([...unchecked, ...triage.visits.filter((id) => active.some((b) => b.id === id))])];
     const visitIds = asked.slice(0, visitsLeft);
     const visitNotes: GuardNote[] = asked.length > visitsLeft ? [{ borrower: asked.slice(visitsLeft).join(','), rule: 'visits', proposed: asked.length, final: visitsLeft, why: 'two officer visits a week' }] : [];
     const visits: Record<string, A.Visit> = {};
     for (const id of visitIds) {
       const r = await this.act(`${run}:visit:${week}:${id}`, 'visit', id, week, 'credit_send_officer', { borrower: id, reason: clip(triage.why[id] ?? 'weekly check', 200) });
       if (!r.ok) continue;
+      const paper = confirmedBy(typeof r.result === 'string' ? r.result : JSON.stringify(r.result ?? ''));
+      if (paper !== null) this.store.set(`confirmed.${id}`, paper);
+      if (tillsClosed(JSON.stringify(r.result ?? ''))) this.store.set(`shrinking.${id}`, true);
       try { visits[id] = await A.visit(this.llm, run, week, id, r.result); }
       catch (e) { this.log('visit.unread', { borrower: id, error: (e as Error).message }); visits[id] = { seen: clip(typeof r.result === 'string' ? r.result : String((r.result as any)?.seen ?? JSON.stringify(r.result)), 200), flags: [], good: [] }; }
     }
@@ -357,48 +385,61 @@ export class CreditDesk {
     const prior = this.priorOutlooks();
     const g0: GuardNote[] = [];
     const harsh = new Set(active.filter((b) => isFailing(failingSignals(facts[b.id], [...(visits[b.id]?.flags ?? []), ...this.lastVisitFlags(b.id)]))).map((b) => b.id));
-    // Every sound borrower keeps headroom above what it has drawn, set in code: the decider set limits at the drawn
-    // amount or held them below it (practice runs 3-5), so the week's draws took borrowers over their limits, and five
-    // weeks over returns its cheques. The guard still applies funds, caps and move size.
-    // Sound borrowers, in code (a friend's 42-point run): a limit is not cut as it pays back; when the desk is short of
-    // funds only the shortfall is trimmed, from the most unused room after the next eight weeks' seasonal lots; every limit
-    // keeps headroom above drawn and room for the seasonal lot it buys next (same weeks last year).
-    const sound = active.filter((b) => !harsh.has(b.id));
     const file = (id: string) => this.store.get<FileFacts>(`file.${id}`);
-    // A skipped lot costs up to two thirds of the borrower's worth; a stop costs its drawn and its worth. Room for lots
-    // is kept only where the worth makes it count (practice runs 5-7: the big accounts stopped while a coffee exporter
-    // worth 499 kept its room).
-    const lotCounts = (id: string) => (file(id)?.worth ?? Infinity) >= 1500;
-    // Steady: no season coming (in receipts or in lots) and no ask. When the desk is short these give room first, down
-    // to just above drawn (a 56-point run: metal works and steel trimmed to ~2% over drawn; seasonal buyers held).
-    const steady = (b: DeskBorrower) => !facts[b.id]?.season_ahead && !(facts[b.id]?.lot_reserve ?? 0) && !(file(b.id)?.ask ?? 0);
-    const floorOf = (b: DeskBorrower, reserve: boolean) => Math.max(
-      coverTarget(b, this.store.note(b.id)?.drawn_hist ?? [], false, steady(b) ? 1.02 : 1.1) ?? 0,
-      b.drawn + (!lotCounts(b.id) ? 0 : reserve ? facts[b.id]?.lot_reserve ?? 0 : facts[b.id]?.lot_ahead ?? 0),
-      expansionStep(file(b.id), week));
+    const confirmed = (id: string) => this.store.get<boolean>(`confirmed.${id}`);
+    // A contractor whose certificate isn't countersigned is not going to be paid: failing, whatever last year's season
+    // says (practice run 8 raised one from 7,119 to 15,692 on last year's payment; it stopped owing 18,929).
+    for (const b of active) if (confirmed(b.id) === false && /main customer pays/i.test(file(b.id)?.notes ?? '')) harsh.add(b.id);
+    // A contractor, a coffee buyer or anyone whose main customer paid nothing three weeks running is not waiting any more (closed file 9).
+    for (const b of active) if (mainGone[b.id] && confirmed(b.id) !== true) harsh.add(b.id);
+    // What settles a borrower stays settled: the sign leaves the eight weeks read, the cash does not come back. The
+    // certificate is the exception: a later visit that finds it approved clears it.
+    for (const b of active) {
+      if (mainGone[b.id] && confirmed(b.id) !== true || facts[b.id].signals.some((x) => /closed file [35]\)/.test(x))) this.store.set(`settled.${b.id}`, true);
+      if (this.store.get<boolean>(`settled.${b.id}`)) harsh.add(b.id);
+    }
+    const growthOf = (b: DeskBorrower) => {
+      const h = [...(this.store.note(b.id)?.drawn_hist ?? []).slice(-3), b.drawn];
+      const g1 = h.length > 1 ? (h[h.length - 1] - h[0]) / (h.length - 1) : 0;
+      return Math.max(0, Math.round(h.length > 2 ? g1 : Math.max(g1, flow[b.id] ?? 0)));
+    };
+    // Sound borrowers' limits are set in code by need (src/allocate.ts). What failing ones will still draw is set aside.
+    const sound = active.filter((b) => !harsh.has(b.id));
+    // Who supplies whom is read once it shows and kept: a supplier that later pays a customer back is still its supplier.
+    const supplies = (b: DeskBorrower) => {
+      const n = active.filter((c) => c.id !== b.id && b.name && pays[c.id]?.includes(b.name) && !pays[b.id]?.includes(c.name)).length;
+      const seen = Math.max(n, this.store.get<number>(`supplies.${b.id}`) ?? 0);
+      if (seen) this.store.set(`supplies.${b.id}`, seen);
+      return seen;
+    };
+    const needs: Need[] = sound.map((b) => {
+      const f = file(b.id); const fc = facts[b.id];
+      const coffee = /coffee/i.test(f?.notes ?? '');
+      const reserve = fc?.lot_reserve ?? 0;
+      // A yearly season has no ask behind it and is kept for from week 1; under 1,000 is week-to-week noise.
+      const season = !f?.ask && reserve >= 1000 ? reserve : 0;
+      const weekly = !!wholeLots[b.id];
+      const thin = !!this.store.get<boolean>(`shrinking.${b.id}`);
+      return {
+        id: b.id, limit: b.limit, drawn: b.drawn, growth: growthOf(b), supplies: supplies(b), worth: f?.worth ?? 0, season, thin,
+        // Coffee is bought only when the buyer is confirmed: the lots of the next four weeks.
+        lots: coffee && confirmed(b.id) === true ? fc?.lot_month ?? 0 : 0, lotsLater: coffee && confirmed(b.id) === true ? reserve : 0, lotMin: coffee ? fc?.lot_one || Math.round((fc?.lot_ahead ?? 0) / 2) : 0,
+        peak: weekly ? Math.max(b.drawn, ...(this.store.note(b.id)?.drawn_hist ?? []).slice(-6)) : 0,
+        step: fading[b.id]?.length || confirmed(b.id) === false ? 0 : expansionStep(f, week),
+        noRaise: !!mainFading[b.id] && confirmed(b.id) !== true,
+        steady: !season && !(f?.ask ?? 0) && !supplies(b), unconfirmed: coffee && confirmed(b.id) !== true,
+      };
+    });
+    const setAside = desk.borrowers.filter((b) => !sound.includes(b) && !b.left).reduce((t, b) => t + (harsh.has(b.id) ? b.drawn : Math.max(b.limit, b.drawn)), 0);
+    const shares = allocate(needs, (desk.funds ?? desk.in_use ?? 0) - setAside, week);
     for (const b of sound) {
       const proposed = decision.limits[b.id] ?? b.limit;
-      const floor = Math.max(floorOf(b, false), b.limit);
-      if (proposed < floor) {
-        const lot = facts[b.id]?.lot_ahead ?? 0;
-        g0.push({ borrower: b.id, rule: 'headroom', proposed, final: floor, why: floor === b.limit ? 'sound: its limit is not cut as it pays back (the desk trims only its shortfall)' : lot > 0 && b.drawn + lot === floor ? `seasonal buying of about ${lot} in the next two weeks (same weeks last year) must fit under the limit` : `drawn ${b.drawn}: limit kept above it by two weeks of its draw growth, at least 10%` });
-        decision.limits[b.id] = floor;
+      const s = shares[b.id];
+      if (proposed !== s.limit) {
+        g0.push({ borrower: b.id, rule: 'allocated', proposed, final: s.limit, why: s.why });
+        decision.reasons[b.id] = `${s.limit > b.limit ? 'Raised' : s.limit < b.limit ? 'Unused room released' : 'Held'}: ${s.why}.`;   // the reason sent matches the limit sent
       }
-    }
-    let shortBy = desk.borrowers.reduce((t, b) => t + Math.max(decision.limits[b.id] ?? b.limit, b.drawn), 0) - (desk.funds ?? Infinity);
-    if (shortBy > 0) {
-      const room = (b: DeskBorrower) => Math.max(0, (decision.limits[b.id] ?? b.limit) - Math.max(floorOf(b, true), b.drawn));
-      // steady borrowers first; a borrower with a season ahead last, and only beyond its lots' room
-      const order = [...sound].sort((x, y) => Number(!steady(x)) - Number(!steady(y)) || Number(!!facts[x.id]?.season_ahead) - Number(!!facts[y.id]?.season_ahead) || room(y) - room(x));
-      for (const b of order) {
-        if (shortBy <= 0) break;
-        const take = Math.min(room(b), shortBy);
-        if (take <= 0) continue;
-        const from = decision.limits[b.id] ?? b.limit;
-        decision.limits[b.id] = from - take;
-        shortBy -= take;
-        g0.push({ borrower: b.id, rule: 'shortfall_trim', proposed: from, final: from - take, why: `desk over its funds: ${take} of unused room taken back, no more than the shortfall` });
-      }
+      decision.limits[b.id] = s.limit;
     }
     const groups = this.groupsFor(desk);
     const state: BorrowerState[] = desk.borrowers.map((b) => ({ id: b.id, limit: b.limit, drawn: b.drawn, group: groups.get(b.id) ?? null, secured: b.secured || !!this.store.action(`${run}:security:${b.id}`)?.ok, stopped: b.stopped }));
@@ -410,8 +451,10 @@ export class CreditDesk {
     });
     g.notes.unshift(...visitNotes, ...g0);
     for (const b of active) {
-      const floor = outlookFloor(b.weeks_over, b.drawn > b.limit && g.final.limits[b.id] < b.drawn);
-      if (floor > (g.final.outlook[b.id] ?? 0)) { g.notes.push({ borrower: b.id, rule: 'outlook_floor', proposed: g.final.outlook[b.id], final: floor, why: `over its limit ${b.weeks_over} week(s) with no limit to cover it` }); g.final.outlook[b.id] = floor; }
+      // A yard whose own counter sales keep falling stopped in every recorded quarter (closed file 8).
+      const shrinks = this.store.get<boolean>(`shrinking.${b.id}`) ? 65 : 0;
+      const floor = Math.max(shrinks, outlookFloor(b.weeks_over, b.drawn > b.limit && g.final.limits[b.id] < b.drawn));
+      if (floor > (g.final.outlook[b.id] ?? 0)) { g.notes.push({ borrower: b.id, rule: 'outlook_floor', proposed: g.final.outlook[b.id], final: floor, why: shrinks === floor ? 'its own sales keep falling (closed file 8)' : `over its limit ${b.weeks_over} week(s) with no limit to cover it` }); g.final.outlook[b.id] = floor; }
     }
     if (!desk.funds) g.notes.push({ borrower: '*', rule: 'funds', proposed: null, final: funds, why: 'desk showed no funds figure: raises limited to exposure in use' });
     this.tracer.guardrails(g.notes);
@@ -555,7 +598,10 @@ export class CreditDesk {
       if (!b.stopped && b.drawn > b.limit) lines.push(`  OVER ITS LIMIT by ${b.drawn - b.limit}${b.weeks_over ? ` for ${b.weeks_over} week(s)` : ''}: at five weeks over its cheques are returned and it stops trading.${b.suppliers_waiting ? ` ${b.suppliers_waiting} supplier(s) waiting to be paid.` : ''}`);
       else if (!b.stopped && b.suppliers_waiting) lines.push(`  ${b.suppliers_waiting} supplier(s) waiting to be paid.`);
       const sa = f?.season_ahead;
-      if (!b.stopped && sa) lines.push(`  SEASON AHEAD: last year its receipts rose ${sa.peak_pct}% within ${sa.in_weeks} week(s) of now; it buys stock before that. Keep its room; do not trim it.`);
+      const paper = this.store.get<boolean>(`confirmed.${b.id}`);
+      if (!b.stopped && paper === false) lines.push('  PAPERS NOT CONFIRMED: the certificate is unsigned or the buyer has not confirmed. Last year\'s season does not count; no new money on it.');
+      if (!b.stopped && f?.fading?.length) lines.push(`  CUSTOMER FADING: ${f.fading.join(', ')} pays well under its usual week last year.`);
+      if (!b.stopped && sa && paper !== false) lines.push(`  SEASON AHEAD: last year its receipts rose ${sa.peak_pct}% within ${sa.in_weeks} week(s) of now; it buys stock before that. Keep its room; do not trim it.`);
       const idle = sa ? 0 : idleRoom(b, nb.drawn_hist ?? []);
       if (!b.stopped && (f?.lot_ahead ?? 0) > 0) lines.push(`  SEASONAL BUYING: about ${f!.lot_ahead} in the next two weeks (same weeks last year). A lot that does not fit under the limit is skipped with its sale.`);
       if (!b.stopped && idle > 0 && short) lines.push(`  unused room: ${idle} could be released without a harsh step (keeps 15% above its highest recent draw).`);

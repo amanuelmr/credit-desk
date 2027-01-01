@@ -65,17 +65,17 @@ test('a traced week: one trace per step, tool and model calls, guardrails and sc
   assert.deepEqual(seen.steps, ['onboarding@run-t#practice', 'week-01@run-t#practice']);
   assert.ok(seen.tools.includes('credit_read_statement') && seen.tools.includes('credit_set_limit') && seen.tools.includes('credit_read_desk'));
   assert.ok(seen.generations.some((g) => g.startsWith('decider:')));
-  assert.ok(seen.guardrails.includes('headroom:B02'));
+  assert.ok(seen.guardrails.includes('allocated:B02'));
   assert.ok(seen.scores.includes('check_refused=1'));
 
   const w1 = JSON.parse(readFileSync(join(dataDir, 'runs', 'run-t', 'week-01.json'), 'utf8'));
   assert.deepEqual(w1.trace, { id: 'trace-week-01', url: 'https://langfuse.test/trace/trace-week-01' });
-  assert.match(w1.checks.B02, /corrected: headroom/);
-  assert.equal(w1.checks.B05, 'corrected: headroom');
+  assert.match(w1.checks.B02, /corrected: allocated/);
+  assert.equal(w1.checks.B05, 'corrected: allocated');
   assert.ok(w1.cost.decider.calls >= 1);
 
   const md = runMarkdown(join(dataDir, 'runs', 'run-t'), { title: 'traced', kind: 'practice' });
   assert.match(md, /Trace: https:\/\/langfuse\.test\/trace\/trace-week-01/);
   assert.match(md, /\| Check \|/);
-  assert.match(md, /Code checks that corrected the model: .*headroom [0-9]/);
+  assert.match(md, /Code checks that corrected the model: .*allocated [0-9]/);
 });

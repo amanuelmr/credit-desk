@@ -51,7 +51,7 @@ Each week's full record (facts, visits, proposal, guard notes, writes, cost, tra
 Code decides these whatever the model proposes, recording each correction with its rule, figures and reason.
 
 1. **Harsh steps.** A limit below the drawn amount and more than 3% under the old limit is lifted to the lower of the two, unless the borrower has two or more independent failing signs (statement signals from code plus visit flags).
-2. **Move size.** A raise may not exceed the larger of 40% of the old limit and 1,000.
+2. **Move size.** A raise may not exceed twice the old limit. This only stops a runaway figure: the handbook has no rule on the size of a raise, and an earlier 40% cap kept whole coffee lots from fitting. Who gets funds is decided in `src/allocate.ts`.
 3. **NBE SBB/87.** The cap for one borrower, then for a connected group; a group's raises are trimmed largest first, never below exposure in use. Groups are joined in code: the desk's group field, either borrower naming the other, or a shared full owner name. If a cap is unknown, no raise may lift a borrower's or group's exposure above where it stands.
 4. **Funds.** If total exposure (`max(limit, drawn)` summed) would pass the funds, raises are trimmed, highest outlook first.
 5. **Stopped borrowers** get no raise; **visits** stop at two a week; **security** is asked once; **outlooks** stay between 1 and 99, a missing one keeps last week's.

@@ -7,7 +7,8 @@
 //   3. harsh step  a limit below the drawn amount AND more than 3% under the old limit is never set (was: allowed for a
 //                  borrower the evidence marks as failing (2+ independent signals, see facts.ts);
 //                  otherwise it is lifted to min(old limit, drawn)
-//   4. move size   one week's raise is at most max(40% of the old limit, 1,000)
+//   4. move size   a runaway figure only: the handbook has no rule on the size of a raise, and a 40% cap left confirmed
+//                  coffee lots short and funds idle (practice run 9)
 //   5. one borrower and 6. connected group (NBE SBB/87): exposure = max(limit, drawn), counted together for a
 //                  group; raises are trimmed, largest first, until the cap holds. Exposure that was already
 //                  over a cap is never forced down by a harsh step; the note says so.
@@ -40,7 +41,7 @@ export function guard(state: BorrowerState[], prop: Proposal, rules: Rules): { f
   const notes: GuardNote[] = [];
   const byId = new Map(state.map((b) => [b.id, b]));
   const limits: Record<string, number> = {};
-  const maxPct = rules.maxRaisePct ?? 0.4;
+  const maxPct = rules.maxRaisePct ?? 2;
   const minAbs = rules.minRaiseAbs ?? 1000;
 
   // 1. shape

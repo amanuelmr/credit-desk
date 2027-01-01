@@ -28,15 +28,14 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
   await desk.idle();
   const w1 = JSON.parse(readFileSync(join(dataDir, 'runs', 'run-1', 'week-01.json'), 'utf8'));
 
-  // B02's cut lifted to headroom above its draw (not failing), B01's harsh cut allowed (failing), B04 capped by move size then group
+  // B02's cut lifted to headroom above its draw (not failing), B01's harsh cut allowed (failing), B04's oversized raise set to its need
   const by = (id: string, rule: string) => w1.guard.find((n: any) => n.borrower === id && n.rule === rule);
-  assert.ok(by('B02', 'headroom'), 'B02 kept headroom');
+  assert.ok(by('B02', 'allocated'), 'B02 kept headroom');
   assert.equal(w1.final.limits.B02, 5152);   // sound and the desk not short: not cut as it pays back
   assert.equal(w1.final.limits.B01, 6200);   // failing: held at drawn, not cut under it
   assert.ok(w1.harsh_allowed.includes('B01'));
-  assert.ok(by('B04', 'move_size'));
-  assert.ok(by('B04', 'group_cap'));
-  assert.equal(w1.final.limits.B04 + w1.final.limits.B05, 9000);
+  assert.ok(by('B04', 'allocated'), 'a raise past its need is set by need');
+  assert.ok(w1.final.limits.B04 + w1.final.limits.B05 <= 9000, 'the group stays under its cap');
   assert.equal(w1.triage.visits.length, 3);
   assert.equal(world.calls.filter((c) => c.tool === 'credit_send_officer').length, 2, 'two visits a week');
   const afterWeek1 = limitCalls(world).length;
@@ -75,7 +74,7 @@ test('a quarter on the fake desk: guard corrections, exactly-once ticks, outlook
   assert.match(md, /## Outlooks beside what happened/);
   assert.match(md, /\| B01 \| 85 \|.*stopped trading \|/);
   assert.match(md, /## Week 1/);
-  assert.match(md, /B02 headroom: proposed 1,000, final 5,152/);
+  assert.match(md, /B02 allocated: proposed 1,000, final 5,152/);
 });
 
 test('stop: no more writes, and a repeated stop gets the first answer', async () => {

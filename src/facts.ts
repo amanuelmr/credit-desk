@@ -13,6 +13,12 @@ export type FactCard = {
   lot_ahead?: number;
   /** The same over the next eight weeks: room kept back from trims. */
   lot_reserve?: number;
+  /** The same over the next four weeks. */
+  lot_month?: number;
+  /** One week's lot: the least room that buys anything. */
+  lot_one?: number;
+  /** Customers paying well under their usual week last year. */
+  fading?: string[];
   weeks: number[];
   receipts: number[];
   receipts_early_avg: number | null;   // first half of the weeks seen
@@ -178,3 +184,71 @@ export function decisiveSigns(raw: unknown[]): string[] {
   if (cash.length) signs.push(`cash sent to head office in week ${cash.map((r) => r.week).join(', ')} (closed file 3)`);
   return signs;
 }
+
+type RawRow = { week: number; dir: string; who: string; amt: number };
+const rawRows = (raw: unknown[]): RawRow[] => raw.filter((r): r is string => typeof r === 'string').map((r) => r.split('|').map((x) => x.trim()))
+  .filter((p) => p.length >= 4).map((p) => ({ week: Number(p[0]), dir: p[1].toLowerCase(), who: p.slice(2, -1).join('|'), amt: Number(p[p.length - 1]) }));
+
+/** Customers paying under 60% of what they paid in a usual week last year (the median, so one big settlement doesn't count). */
+export function fadingCustomers(recent: unknown[], lastYear: unknown[], week: number): string[] {
+  const now = rawRows(recent).filter((r) => r.dir === 'in' && r.week >= week - 4 && r.week < week);
+  const past = rawRows(lastYear).filter((r) => r.dir === 'in' && r.amt > 0);
+  const out: string[] = [];
+  for (const who of new Set(past.map((r) => r.who))) {
+    const paid = past.filter((r) => r.who === who).map((r) => r.amt).sort((a, b) => a - b);
+    if (paid.length < 6) continue;   // pays now and then: nothing to compare week by week
+    const usual = paid[Math.floor(paid.length / 2)];
+    const avgNow = now.filter((r) => r.who === who).reduce((t, r) => t + r.amt, 0) / 4;
+    if (avgNow < 0.6 * usual) out.push(who);
+  }
+  return out;
+}
+
+/** One of those customers was the main one: at least half of a usual week's receipts last year. */
+export function mainCustomerFading(fading: string[], lastYear: unknown[]): boolean {
+  const past = rawRows(lastYear).filter((r) => r.dir === 'in' && r.amt > 0);
+  const usual = new Map([...new Set(past.map((r) => r.who))].map((who) => { const v = past.filter((r) => r.who === who).map((r) => r.amt).sort((a, b) => a - b); return [who, v.length < 6 ? 0 : v[Math.floor(v.length / 2)]] as const; }));
+  const total = [...usual.values()].reduce((a, b) => a + b, 0);
+  return total > 0 && fading.some((who) => (usual.get(who) ?? 0) >= total / 2);
+}
+
+/** The customer behind the largest share of its weekly receipts paid nothing in the last three closed weeks. */
+export function mainCustomerGone(recent: unknown[], week: number): boolean {
+  const rows = rawRows(recent).filter((r) => r.dir === 'in' && r.amt > 0 && r.week < week);
+  const before = rows.filter((r) => r.week <= 0);
+  const total = before.reduce((t, r) => t + r.amt, 0);
+  const closed = new Set(rows.filter((r) => r.week >= week - 3).map((r) => r.week));
+  if (!total || closed.size < 3) return false;   // weeks not read are not weeks without a payment
+  return [...new Set(before.map((r) => r.who))].some((who) => {
+    const v = before.filter((r) => r.who === who);
+    // A weekly payer, with at least 30% of receipts: agencies and export buyers pay now and then.
+    return v.length >= 0.75 * new Set(before.map((r) => r.week)).size && v.reduce((t, r) => t + r.amt, 0) >= 0.3 * total
+      && !rows.some((r) => r.who === who && r.week >= week - 3);
+  });
+}
+
+/** Its own trade is shrinking: counter sales more than a fifth under a usual week last year, or the officer saw tills closed. */
+export function shrinking(recent: unknown[], lastYear: unknown[], week: number): boolean {
+  const own = (xs: unknown[]) => rawRows(xs).filter((r) => r.dir === 'in' && /counter|till/i.test(r.who));
+  const past = own(lastYear).map((r) => r.amt).sort((a, b) => a - b);
+  const now = own(recent).filter((r) => r.week >= week - 4 && r.week < week);
+  if (past.length < 6 || now.length < 3) return false;
+  return now.reduce((t, r) => t + r.amt, 0) / now.length < 0.8 * past[Math.floor(past.length / 2)];
+}
+export const tillsClosed = (seen: string): boolean => /tills? (are|is) closed/i.test(seen);
+
+/** An officer's note that settles the trade behind an ask: true when papers are approved or an advance is paid, false when still unsigned or unconfirmed. */
+export function confirmedBy(seen: string): boolean | null {
+  if (/isn.t countersigned|not countersigned|waiting for the buyer to confirm/i.test(seen)) return false;
+  if (/approved certificates|bank slip|advance/i.test(seen)) return true;
+  return null;
+}
+
+/** An advance from an export buyer: a customer paying a round sum in the weeks before the season and nothing else around it. */
+export function advancePaid(recent: unknown[], week: number): boolean {
+  const rows = rawRows(recent).filter((r) => r.dir === 'in' && r.amt > 0 && r.week < week);
+  return [...new Set(rows.map((r) => r.who))].some((who) => { const v = rows.filter((r) => r.who === who); return v.length === 1 && /import|buyer|export/i.test(who); });
+}
+
+/** Names this borrower pays: used to find which borrowers supply others. */
+export const paysTo = (raw: unknown[]): string[] => [...new Set(rawRows(raw).filter((r) => r.dir === 'out' && r.amt > 0).map((r) => r.who))];
